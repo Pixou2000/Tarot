@@ -203,3 +203,97 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
   .center{inset:28px 18% 3px}
   .hand-info{gap:6px}
 }
+
+/* V0.8 — chaque carte est un calque opaque indépendant.
+   Les indices d'une rangée ne peuvent plus passer devant la suivante. */
+.hand .card{isolation:isolate;position:relative;z-index:0;background:#f6f2e7}
+.hand .card.selected{z-index:10}
+@media (hover:none){
+  .hand .card:hover:not(.selected):not(:focus-visible){z-index:0}
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .hand .card:nth-child(n+10):not(.selected),
+  .five .hand .card:nth-child(n+9):not(.selected){z-index:1}
+  .hand .card.selected,.five .hand .card.selected{z-index:10}
+}
+
+/* iPad et tablettes tactiles : deux rangées de grandes cartes entièrement visibles. */
+@media (min-width:601px) and (max-width:1450px) and (min-height:521px) and (any-pointer:coarse){
+  .hand,.five .hand{
+    --cw:min(99px,calc((100vw - 120px)/9),14dvh);
+    --ch:calc(var(--cw)*1.62);
+    display:grid;
+    grid-template-columns:repeat(9,var(--cw));
+    grid-auto-rows:auto;
+    gap:10px 6px;
+    justify-content:center;
+    align-items:start;
+    justify-items:stretch;
+    width:100%;
+    padding:13px 0 6px;
+    height:auto;
+    min-height:0;
+  }
+  .five .hand{
+    --cw:min(108px,calc((100vw - 120px)/8),14dvh);
+    grid-template-columns:repeat(8,var(--cw));
+  }
+  .hand .card,.hand .card+.card{
+    width:var(--cw);
+    height:var(--ch);
+    margin-left:0;
+    max-width:100%;
+    min-width:0;
+    border-radius:6px;
+  }
+  .hand .card .index.top-right,.hand .card .index.bottom:not(.bottom-left){visibility:visible}
+  .hand .card.selected{transform:translateY(-7px)}
+}
+
+/* V0.9 — le tapis forme une seule surface, main comprise. */
+.game{
+  position:relative;
+  border:8px solid #553d27;
+  border-radius:min(11vw,135px) min(11vw,135px) 25px 25px;
+  background:radial-gradient(ellipse at 50% 40%,#287653 0,#1d6045 68%,#134b36 100%);
+  box-shadow:0 12px 32px #0006,inset 0 0 0 2px #c79f60,inset 0 0 70px #001c16a0;
+}
+.game:before{
+  content:"";position:absolute;inset:8px;
+  border:1px solid #d5c28a31;
+  border-radius:inherit;pointer-events:none;
+}
+.game .table{
+  background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;
+}
+.game .table:before,.game .felt-line{display:none}
+.hand-panel{padding-bottom:8px}
+.hand-top{padding:0 4px;color:#eff8ef}
+.hand-top .secondary{background:#0d412ecc;border-color:#a6c8b880}
+.hand-top .primary:disabled{opacity:.55}
+.dog{position:absolute;right:9%;bottom:13%;z-index:3}
+.dog-button{color:#e1eee2}
+.dog.revealed{padding:4px;border-radius:7px;background:#1a523d;box-shadow:0 3px 12px #0005}
+.center{z-index:1}
+@media (max-width:850px){
+  .game{border-width:6px;border-radius:min(10vw,90px) min(10vw,90px) 21px 21px}
+}
+@media (max-width:600px) and (orientation:portrait){
+  .game{border-width:4px;border-radius:62px 62px 16px 16px}
+  .game:before{inset:5px}
+  .dog{right:5%;bottom:9%}
+  .dog.revealed{right:3%}
+  .hand-panel{padding-bottom:5px}
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .game{border-width:4px;border-radius:38px 38px 12px 12px}
+  .game:before{inset:4px}
+  .dog{right:18%;bottom:5%}
+  .dog.revealed{right:3%}
+  .hand-panel{padding-bottom:2px}
+  .center{inset:31px 18% 3px}
+}
+@media (orientation:landscape) and (max-height:320px) and (max-width:1100px){
+  .center{inset:26px 18% 1px}
+  .dog{right:17%;bottom:2%}
+}
