@@ -91,3 +91,115 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
 .card.historical.trump .index.top-right{left:auto;right:4%}
 .card.historical.trump .index.bottom{top:auto;bottom:3.8%;left:auto;right:4%}
 .card.historical.trump .index.bottom.bottom-left{left:4%;right:auto}
+
+/* V0.6 — une main lisible : aucune carte cachée en mode portrait. */
+/* Sur une main en éventail, seuls les deux indices du bord exposé sont utiles. */
+.hand .card .index.top-right,.hand .card .index.bottom:not(.bottom-left){visibility:hidden}
+@media (max-width:600px) and (orientation:portrait){
+  .hand,.five .hand {
+    display:grid;
+    grid-template-columns:repeat(9,minmax(0,1fr));
+    gap:8px 3px;
+    align-items:start;
+    justify-items:stretch;
+    padding:13px 0 6px;
+    min-height:0;
+  }
+  .five .hand{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .hand .card,.hand .card+.card{
+    width:100%;max-width:100%;min-width:0;height:auto;
+    aspect-ratio:200 / 350;
+    margin-left:0;
+    border-radius:4px;
+    box-shadow:0 2px 3px #0005;
+  }
+  .hand .card .index.top-right,.hand .card .index.bottom:not(.bottom-left){visibility:visible}
+  .hand .card.historical .index{font-size:23cqw}
+  .hand .card.historical .index .symbol{font-size:18cqw}
+  .hand .card.historical.trump .index{font-size:26cqw}
+  .hand .card.selected{transform:translateY(-5px);outline:2px solid #ffdb83;outline-offset:0;z-index:5;box-shadow:0 3px 8px #0007}
+}
+@media (max-width:360px) and (orientation:portrait){
+  .hand{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .five .hand{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+/* Sur les écrans tactiles, :hover peut rester actif après le choix d'une carte. */
+@media (hover:none){
+  .hand .card:hover:not(.selected):not(:focus-visible){transform:none;box-shadow:0 2px 4px #0005;z-index:auto}
+}
+
+/* V0.7 — orientation paysage spécialement conçue pour les téléphones. */
+.landscape-count{display:none}
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  body{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+  header{flex:none;width:100%;margin:0;padding:3px 8px;gap:6px;min-height:35px}
+  .brand{gap:6px}
+  .brand-icon{font-size:22px}
+  .brand>div:nth-child(2){display:flex;gap:9px;align-items:center}
+  .brand h1{font-size:21px}
+  .table-mode{margin:0;padding:1px;gap:1px}
+  .table-mode button{font-size:11px;min-height:23px;padding:3px 6px}
+  .tools{gap:5px}
+  .tools button{padding:4px 8px;min-height:28px;font-size:12px}
+  .tools #sort span{display:none}
+  main{flex:1;min-height:0;display:flex;width:100%;margin:0;padding:2px 6px 0;max-width:none;overflow:hidden}
+  .game{width:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:0}
+  .table{height:auto;min-height:0;border-width:4px;border-radius:38px;box-shadow:0 3px 10px #0005,inset 0 0 0 1px #c79f60,inset 0 0 30px #001c1670}
+  .felt-line{inset:6px}
+  .seat{gap:2px}
+  .north,.five .north,.five .northwest{top:3px}
+  .north{flex-direction:row;gap:6px}
+  .five .north{left:66%}
+  .five .northwest{left:34%;flex-direction:row;gap:6px}
+  .west{left:2.5%;top:52%}
+  .east{right:2.5%;top:52%}
+  .seat-info{gap:4px}
+  .seat .avatar{width:23px;height:23px;font-size:11px}
+  .seat-name strong{font-size:11px}
+  .seat-name small{font-size:10px;margin:0}
+  .opponent-hand,.north .opponent-hand,.five .northwest .opponent-hand{height:27px;padding-left:4px}
+  .opponent-hand .back,.north .back,.five .northwest .back{width:18px;height:27px;margin-left:-13px;border-width:1px}
+  .center{inset:32px 18% 4px;gap:8px;align-items:center}
+  .dog-button{font-size:10px;gap:2px;padding:0}
+  .dog-stack{width:39px;height:37px;transform:scale(.55);transform-origin:top left;margin-left:10px}
+  .dog-button:hover .dog-stack{transform:scale(.55)}
+  .dog-faces{gap:2px;max-width:100%;align-items:center}
+  .dog-faces .card{--cw:29px;--ch:47px}
+  .dog-faces .secondary{font-size:10px;min-height:23px;padding:2px 5px}
+  .trick,.five .trick{width:auto;height:auto;position:relative;scale:1;flex:none;gap:4px;justify-content:center;align-items:center}
+  .trick.active{display:flex}
+  .trick .played,.five .trick .played{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;width:clamp(34px,11dvh,53px);height:clamp(55px,17.4dvh,84px);flex:none}
+  .trick .played[data-seat="0"]{order:4;outline:1px solid #e6c982}
+  .player-status{display:none}
+  .hand-panel{max-width:none;width:100%;margin:0;padding:0 5px}
+  .hand-top{min-height:28px;height:28px;gap:4px;font-size:12px}
+  .hand-info{display:flex;align-items:center;gap:10px;min-width:0}
+  .landscape-count{display:inline;white-space:nowrap;color:#e8c989;font-size:12px;font-weight:600}
+  #hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .action button{padding:3px 10px;font-size:12px;min-height:25px;border-radius:5px}
+  .hand,.five .hand{
+    --cw:min(calc((100vw - 120px)/9),clamp(42px,18dvh,82px));
+    --ch:calc(var(--cw)*1.58);
+    --row-step:calc(var(--ch)*.45);
+    display:grid;grid-template-columns:repeat(9,var(--cw));grid-auto-rows:var(--row-step);
+    gap:0 4px;justify-content:center;align-items:start;justify-items:stretch;
+    width:100%;padding:4px 0 4px;min-height:0;height:calc(var(--ch) + 8px)
+  }
+  .hand:has(.card:nth-child(10)){height:calc(var(--ch) + var(--row-step) + 8px)}
+  .five .hand{grid-template-columns:repeat(8,var(--cw));--cw:min(calc((100vw - 120px)/8),clamp(42px,18dvh,82px))}
+  .five .hand:has(.card:nth-child(9)){height:calc(var(--ch) + var(--row-step) + 8px)}
+  .hand .card,.hand .card+.card{
+    width:var(--cw);height:var(--ch);margin-left:0;flex:none;min-width:0;max-width:none;border-radius:5px;
+    box-shadow:0 2px 5px #0005;
+  }
+  .hand .card .index.top-right,.hand .card .index.bottom:not(.bottom-left){visibility:visible}
+  .hand .card.selected{transform:translateY(-5px);outline:2px solid #ffdb83;outline-offset:0;z-index:5;box-shadow:0 4px 9px #0009}
+  footer{display:none}
+}
+@media (orientation:landscape) and (max-height:320px) and (max-width:1100px){
+  .hand,.five .hand{--cw:min(calc((100vw - 120px)/9),clamp(40px,17dvh,54px))}
+  .five .hand{--cw:min(calc((100vw - 120px)/8),clamp(40px,17dvh,54px))}
+  .trick .played,.five .trick .played{width:32px;height:52px}
+  .center{inset:28px 18% 3px}
+  .hand-info{gap:6px}
+}

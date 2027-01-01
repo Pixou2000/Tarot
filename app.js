@@ -20,7 +20,7 @@ el.innerHTML='<span class="historical-face" style="--sprite-pos:'+position+'"></
 if(interactive){el.type="button";el.dataset.id=c.id;el.setAttribute("aria-pressed",String(selected===c.id));if(selected===c.id)el.classList.add("selected");el.addEventListener("click",()=>{if(busy||played.length)return;if(selected===c.id)play();else{selected=c.id;updateSelection()}})}
 return el}
 function updateSelection(){for(const el of $("hand").children){const yes=el.dataset.id===selected;el.classList.toggle("selected",yes);el.setAttribute("aria-pressed",String(yes))}const c=hands[0].find(c=>c.id===selected);$("play").disabled=!c||busy||played.length>0;$("hint").textContent=c?c.name+" sélectionné":hands[0].length?"Sélectionnez une carte":"Donne terminée";}
-function renderHand(){const sorted=[...hands[0]].sort((a,b)=>{const order=c=>trumpFirst?(c.suit===4?0:c.suit===5?1:c.suit+2):c.suit;return order(a)-order(b)||a.n-b.n});$("hand").replaceChildren(...sorted.map(c=>card(c,true)));$("count").textContent=hands[0].length+" carte"+(hands[0].length!==1?"s":"");updateSelection()}
+function renderHand(){const sorted=[...hands[0]].sort((a,b)=>{const order=c=>trumpFirst?(c.suit===4?0:c.suit===5?1:c.suit+2):c.suit;return order(a)-order(b)||a.n-b.n});$("hand").replaceChildren(...sorted.map(c=>card(c,true)));$("count").textContent=hands[0].length+" carte"+(hands[0].length!==1?"s":"");$("landscapeCount").textContent="Christophe · "+$("count").textContent;updateSelection()}
 function renderSeats(){
 const seats=playerCount===5?[["east",1,"Est","E"],["north",2,"Nord-Est","NE"],["northwest",3,"Nord-Ouest","NO"],["west",4,"Ouest","O"]]:[["east",1,"Est","E"],["north",2,"Nord","N"],["west",3,"Ouest","O"]];
 $("northwest").hidden=playerCount!==5;
