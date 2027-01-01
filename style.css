@@ -473,3 +473,86 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
 @media (orientation:landscape) and (max-height:320px) and (max-width:1100px){
   .trick,.five .trick{--tw:44px;--th:70px}
 }
+
+/* V0.15 — tour d'enchères sur la table. */
+.auction-panel{
+  position:relative;z-index:5;flex:none;display:flex;flex-direction:column;align-items:center;
+  gap:8px;width:min(460px,76vw);padding:12px;
+  color:#f4f3e8;background:#174b36;border:1px solid #deb87980;border-radius:12px;
+  box-shadow:0 6px 20px #0005;text-align:center
+}
+.center:has(.auction-panel:not([hidden])){z-index:6}
+.auction-status{font-size:17px;font-weight:650;color:#fff4d6}
+.bid-history{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;min-height:0}
+.bid-history:empty{display:none}
+.bid-chip{font-size:11px;padding:3px 6px;border-radius:5px;color:#dce9df;background:#ffffff12;white-space:nowrap}
+.bid-chip.leading{background:#e8c989;color:#193328;font-weight:700}
+.bid-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.bid-actions button{white-space:normal;min-height:38px;padding:6px 10px;font-size:13px;border-color:#deb8798c}
+.bid-actions button:not(:disabled){background:#e8c989;color:#203128}
+.bid-actions #bid0:not(:disabled){background:#183c30;color:#f5eddc;border-color:#a6c8b880}
+.auction-note{font-size:12px;color:#d3e6d9}
+.auction-panel #auctionContinue{min-height:35px;font-size:13px}
+.dealer-mark,.taker-mark{display:inline-block;font-size:10px;font-weight:700;color:#e8c989}
+.taker-mark{background:#e8c989;color:#193328;padding:1px 3px;border-radius:3px}
+.seat.is-taker .avatar{border-color:#e8c989}
+.contract-info{font-size:12px;color:#ffe1a3;font-weight:650;white-space:nowrap}
+.dog-button:disabled{opacity:1;cursor:default}
+@media(max-width:600px) and (orientation:portrait){
+  .auction-panel{width:min(248px,75vw);padding:8px;gap:5px}
+  .auction-status{font-size:14px}
+  .bid-chip{font-size:10px;padding:2px 4px}
+  .bid-actions{gap:4px}
+  .bid-actions button{font-size:11px;min-height:32px;padding:4px 7px}
+  .auction-note{font-size:10px}
+  .auction-panel #auctionContinue{font-size:12px;min-height:32px}
+  .contract-info{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .auction-panel{width:min(380px,65vw);gap:3px;padding:5px 7px;border-radius:7px}
+  .auction-status{font-size:13px}
+  .bid-history{gap:2px}
+  .bid-chip{font-size:10px;padding:2px 3px}
+  .bid-actions{gap:3px}
+  .bid-actions button{font-size:11px;min-height:27px;padding:4px 6px}
+  .auction-note{font-size:10px}
+  .auction-panel #auctionContinue{font-size:11px;min-height:26px;padding:3px 8px}
+  .contract-info{font-size:11px}
+}
+
+/* V0.16 — consultation du seul dernier pli ramassé. */
+.won-pile.reviewable{pointer-events:auto;cursor:pointer}
+.won-pile.reviewable .pile-back{outline:2px solid #e8c989;outline-offset:1px}
+.won-pile.reviewable:focus-visible{outline:2px solid #ffdb83;outline-offset:4px;border-radius:4px}
+.won-pile.reviewable:hover .pile-back{transform:rotate(-5deg) translateY(-2px)}
+.center.reviewing{z-index:15}
+.center.reviewing .trick{display:none!important}
+.review-panel{
+  position:relative;display:flex;flex-direction:column;align-items:stretch;gap:7px;flex:none;
+  width:max-content;max-width:95vw;padding:9px;
+  background:#174c37;color:#f9f4e3;border:1px solid #e6c982ad;
+  border-radius:9px;box-shadow:0 6px 24px #0007
+}
+.review-top{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.review-top strong{font-size:14px;color:#ffe1a3}
+.review-top button{font-size:12px;padding:4px 8px;min-height:28px}
+.review-cards{display:flex;justify-content:center;align-items:flex-start;gap:6px}
+.review-card-col{display:flex;flex-direction:column;align-items:center;gap:3px}
+.review-seat{font-size:11px;white-space:nowrap;max-width:84px;overflow:hidden;text-overflow:ellipsis}
+.review-cards .card{--cw:74px;--ch:118px}
+@media(max-width:600px) and (orientation:portrait){
+  .review-panel{padding:6px;gap:5px}
+  .review-top strong{font-size:12px}
+  .review-top button{font-size:11px;min-height:25px;padding:3px 6px}
+  .review-cards{gap:4px}
+  .review-cards .card{--cw:43px;--ch:70px}
+  .review-seat{font-size:9px;max-width:44px}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .review-panel{padding:5px;gap:3px}
+  .review-top strong{font-size:11px}
+  .review-top button{font-size:10px;min-height:21px;padding:2px 6px}
+  .review-cards{gap:4px}
+  .review-cards .card{--cw:clamp(43px,14dvh,67px);--ch:clamp(69px,22.4dvh,107px)}
+  .review-seat{font-size:9px;max-width:62px}
+}

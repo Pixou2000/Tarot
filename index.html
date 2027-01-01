@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.14"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.16"></head>
 <body>
 <header><div class="brand"><div class="brand-icon">♠</div><div><h1>Tarot</h1><div class="table-mode" role="group" aria-label="Nombre de joueurs"><button id="mode4" type="button" aria-pressed="true">4 joueurs</button><button id="mode5" type="button" aria-pressed="false">5 joueurs</button></div></div></div><div class="tools"><button id="sort" class="secondary" title="Changer le tri">⇅ <span>Tri : couleurs</span></button><button id="deal" class="primary">Nouvelle donne</button></div></header>
 <main>
@@ -7,16 +7,33 @@
 <div id="table" class="table"><div class="felt-line"></div>
 <div class="seat north" id="north"></div><div class="seat northwest" id="northwest" hidden></div><div class="seat west" id="west"></div><div class="seat east" id="east"></div>
 <div id="dog" class="dog"><button class="dog-button" id="dogButton"><span class="dog-stack"><i></i><i></i><i></i></span><span id="dogCount">Chien · 6 cartes</span></button><div id="dogFaces" hidden></div></div>
-<div class="center">
+<div id="playCenter" class="center">
+<div id="auctionPanel" class="auction-panel" hidden>
+  <div id="auctionStatus" class="auction-status" role="status"></div>
+  <div id="bidHistory" class="bid-history" aria-label="Enchères annoncées"></div>
+  <div id="bidActions" class="bid-actions" aria-label="Choisir une enchère">
+    <button id="bid0" type="button" class="secondary">Passe</button>
+    <button id="bid1" type="button" class="secondary">Petite</button>
+    <button id="bid2" type="button" class="secondary">Garde</button>
+    <button id="bid3" type="button" class="secondary">Garde sans</button>
+    <button id="bid4" type="button" class="secondary">Garde contre</button>
+  </div>
+  <div id="auctionNote" class="auction-note"></div>
+  <button id="auctionContinue" class="primary" type="button" hidden>Jouer la donne (test)</button>
+</div>
+<div id="reviewPanel" class="review-panel" role="region" aria-label="Dernier pli ramassé" hidden>
+  <div class="review-top"><strong id="reviewTitle">Dernier pli</strong><button id="reviewClose" class="secondary" type="button">Reprendre</button></div>
+  <div id="reviewCards" class="review-cards"></div>
+</div>
 <div id="trick" class="trick" role="button" tabindex="-1" aria-expanded="false" aria-label="Aligner les cartes du pli"></div>
 </div>
 <div id="playerStatus" class="player-status"><span class="your-icon">C</span><div><strong>Christophe</strong><small id="count">18 cartes</small></div><span class="turn-dot"></span></div>
 </div>
 <div class="hand-panel">
 <div id="won0" class="won-pile won-self empty" aria-label="Tes plis"></div>
-<div class="hand-top"><div class="hand-info"><span id="landscapeCount" class="landscape-count">Christophe · 18 cartes</span><div id="hint" role="status">Sélectionnez une carte</div></div><div class="action"><button id="next" class="secondary" hidden>Pli suivant</button><button id="play" class="primary" disabled>Jouer la carte</button></div></div>
+<div class="hand-top"><div class="hand-info"><span id="landscapeCount" class="landscape-count">Christophe · 18 cartes</span><span id="contractInfo" class="contract-info" hidden></span><div id="hint" role="status">Sélectionnez une carte</div></div><div class="action"><button id="next" class="secondary" hidden>Pli suivant</button><button id="play" class="primary" disabled>Jouer la carte</button></div></div>
 <div id="hand" class="hand" aria-label="Votre main"></div>
 </div>
 </section>
-</main><footer><span>V0.14 · Jeu de la carte</span><span>Jeu de la carte · enchères et scores à venir</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
-<script src="app.js?v=0.14"></script></body></html>
+</main><footer><span>V0.16 · Enchères</span><span>Enchères et jeu de la carte · chien, écart et scores à venir</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
+<script src="app.js?v=0.16"></script></body></html>

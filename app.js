@@ -5,7 +5,9 @@ const courts={11:["V","Valet","♜"],12:["C","Cavalier","♞"],13:["D","Dame","�
 const ranks=Array.from({length:14},(_,i)=>i+1);
 const deck=[...suits.flatMap((s,si)=>ranks.map(n=>({id:s.symbol+n,suit:si,n,rank:courts[n]?.[0]||String(n),name:(courts[n]?.[1]||n)+" de "+s.name,symbol:s.symbol,red:!!s.red}))),...Array.from({length:21},(_,i)=>({id:"T"+(i+1),suit:4,n:i+1,rank:String(i+1),name:"Atout "+(i+1),symbol:"★"})),{id:"E",suit:5,n:0,rank:"E",name:"Excuse",symbol:"✦"}];
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-let hands=[],dog=[],selected=null,played=[],round=0,trumpFirst=false,busy=false,epoch=0,playerCount=4,turn=0,leader=0,phase="human",won=[],lastWinner=null,trickExpanded=false,collectAnimating=false;
+let hands=[],dog=[],selected=null,played=[],round=0,trumpFirst=false,busy=false,epoch=0,playerCount=4,turn=0,leader=0,phase="human",won=[],lastWinner=null,trickExpanded=false,collectAnimating=false,lastCompleted=null,reviewOpen=false;
+const BIDS=["Passe","Petite","Garde","Garde sans","Garde contre"];
+let dealer=null,firstLead=0,highestBid=0,taker=null,bids=[],bidCount=0,petitSecSeat=null;
 function card(c,interactive=false){const el=document.createElement(interactive?"button":"div");el.className="card"+(c.red?" red":"")+(c.suit===4?" trump":c.suit===5?" excuse":"");el.setAttribute("aria-label",c.name);el.title=c.name;
 const index='<span class="index">'+c.rank+'<span class="symbol">'+c.symbol+'</span></span>';
 const tile=c.suit===4?55+c.n:c.suit===5?77:c.suit*14+(c.n-1);
@@ -44,10 +46,11 @@ function winnerOf(trick){
   const candidates=trumps.length?trumps:trick.filter(x=>x.c.suit===asked);
   return candidates.reduce((a,b)=>a.c.n>b.c.n?a:b).seat;
 }
-function canHumanPlay(){return turn===0&&!busy&&phase==="human"&&hands[0]?.length>0}
+function canHumanBid(){return phase==="auction"&&turn===0&&!busy&&bids[0]===null}
+function canHumanPlay(){return !reviewOpen&&turn===0&&!busy&&phase==="human"&&hands[0]?.length>0}
 function updateSelection(){
   const allowed=new Set(canHumanPlay()?legalCards(hands[0],played).map(c=>c.id):[]);
-  if(selected&&!allowed.has(selected))selected=null;
+  if(selected&&!reviewOpen&&!allowed.has(selected))selected=null;
   for(const el of $("hand").children){
     const yes=el.dataset.id===selected;
     el.classList.toggle("selected",yes);
@@ -57,7 +60,12 @@ function updateSelection(){
   }
   const c=hands[0].find(c=>c.id===selected);
   $("play").disabled=!c||!canHumanPlay();
-  if(phase==="done")$("hint").textContent="Donne terminée · "+won[0]+" pli"+(won[0]===1?"":"s")+" remporté"+(won[0]===1?"":"s");
+  if(reviewOpen)$("hint").textContent="Dernier pli · jeu en pause";
+  else if(phase==="auction")$("hint").textContent=canHumanBid()?"À toi de parler":seatName(turn)+" parle…";
+  else if(phase==="contract")$("hint").textContent=seatName(taker)+" · "+BIDS[highestBid];
+  else if(phase==="allpass")$("hint").textContent="Tous les joueurs ont passé";
+  else if(phase==="void")$("hint").textContent="Petit sec · donne annulée";
+  else if(phase==="done")$("hint").textContent="Donne terminée · "+won[0]+" pli"+(won[0]===1?"":"s")+" remporté"+(won[0]===1?"":"s");
   else if(phase==="collect")$("hint").textContent=(lastWinner===0?"Tu remportes le pli !":seatName(lastWinner)+" remporte le pli")+(trickExpanded?" · toucher le pli pour reprendre":"");
   else if(!canHumanPlay())$("hint").textContent=seatName(turn)+" joue…";
   else if(c)$("hint").textContent=c.name+" sélectionné";
@@ -77,13 +85,49 @@ function renderSeats(){
   if(playerCount!==5)$("northwest").replaceChildren();
   for(const [id,n,label,initial] of seats){
     const count=hands[n].length,el=$(id);
-    el.classList.toggle("is-turn",phase!=="collect"&&phase!=="done"&&turn===n);
-    el.classList.toggle("is-winner",phase==="collect"&&lastWinner===n);
-    el.innerHTML='<div class="seat-info"><span class="avatar">'+initial+'</span><div class="seat-name"><strong>'+label+'</strong><small>'+count+' carte'+(count!==1?'s':'')+'</small></div></div><div class="opponent-hand" aria-hidden="true">'+Array.from({length:Math.min(count,9)},()=>'<i class="back"></i>').join('')+'</div><div id="won'+n+'" class="won-pile '+(won[n]?"":"empty")+'" aria-label="'+won[n]+' plis remportés">'+pileContents(won[n])+'</div>';
+    el.classList.toggle("is-turn",["auction","human","bots"].includes(phase)&&turn===n);
+    el.classList.toggle("is-winner",phase==="collect"&&lastWinner===n);el.classList.toggle("is-taker",taker===n&&phase!=="auction");
+    el.innerHTML='<div class="seat-info"><span class="avatar">'+initial+'</span><div class="seat-name"><strong>'+label+(dealer===n?' <span class="dealer-mark" title="Donneur">D</span>':'')+(taker===n&&phase!=="auction"?' <span class="taker-mark" title="Preneur">P</span>':'')+'</strong><small>'+count+' carte'+(count!==1?'s':'')+'</small></div></div><div class="opponent-hand" aria-hidden="true">'+Array.from({length:Math.min(count,9)},()=>'<i class="back"></i>').join('')+'</div><div id="won'+n+'" class="won-pile '+(won[n]?"":"empty")+'" aria-label="'+won[n]+' plis remportés">'+pileContents(won[n])+'</div>';
   }
   $("won0").innerHTML=pileContents(won[0]);$("won0").classList.toggle("empty",!won[0]);$("won0").setAttribute("aria-label",won[0]+" plis remportés");
-  $("playerStatus").classList.toggle("is-turn",canHumanPlay());
+  $("playerStatus").classList.toggle("is-turn",canHumanPlay()||canHumanBid());
   $("playerStatus").classList.toggle("is-winner",phase==="collect"&&lastWinner===0);
+  updateReviewTargets();
+}
+function updateReviewTargets(){
+  for(let seat=0;seat<playerCount;seat++){
+    const el=$("won"+seat);if(!el)continue;
+    const available=!!lastCompleted&&lastCompleted.winner===seat&&!collectAnimating;
+    el.classList.toggle("reviewable",available);
+    el.setAttribute("role",available?"button":"img");
+    el.tabIndex=available?0:-1;
+    el.setAttribute("aria-label",won[seat]+" plis remportés"+(available?" · consulter le dernier pli":""));
+    el.title=available?"Consulter le dernier pli":"";
+    el.dataset.reviewSeat=String(seat);
+  }
+}
+function renderReview(){
+  $("reviewPanel").hidden=!reviewOpen;
+  $("playCenter").classList.toggle("reviewing",reviewOpen);
+  if(!reviewOpen){$("reviewCards").replaceChildren();return;}
+  $("reviewTitle").textContent="Pli "+lastCompleted.number+" · "+seatName(lastCompleted.winner);
+  $("reviewCards").replaceChildren(...lastCompleted.cards.map(({c,seat})=>{
+    const col=document.createElement("div");col.className="review-card-col";
+    const name=document.createElement("span");name.className="review-seat";name.textContent=seatName(seat);
+    col.append(name,card(c));return col;
+  }));
+}
+function openReview(seat){
+  if(!lastCompleted||lastCompleted.winner!==seat||collectAnimating)return false;
+  reviewOpen=!reviewOpen;renderReview();updateSelection();return true;
+}
+function closeReview(){
+  if(!reviewOpen)return;
+  reviewOpen=false;renderReview();updateSelection();
+}
+async function waitForReview(e){
+  while(reviewOpen&&epoch===e)await wait(100);
+  return epoch===e;
 }
 function updateTrickView(){
   const el=$("trick");
@@ -94,7 +138,7 @@ function updateTrickView(){
   el.tabIndex=played.length&&!collectAnimating?0:-1;
 }
 function toggleTrick(){
-  if(!played.length||collectAnimating)return;
+  if(!played.length||collectAnimating||reviewOpen)return;
   trickExpanded=!trickExpanded;updateTrickView();updateSelection();
 }
 function renderTrick(){
@@ -104,15 +148,91 @@ function renderTrick(){
   updateTrickView();
 }
 function hideDog(){$("dog").classList.remove("revealed");$("dogFaces").hidden=true;$("dogFaces").replaceChildren()}
+function petitSec(hand){
+  const trumps=hand.filter(c=>c.suit===4);
+  return trumps.length===1&&trumps[0].n===1&&!hand.some(c=>c.suit===5);
+}
+function renderAuction(){
+  const auctionPhases=["auction","contract","allpass","void"];
+  const active=auctionPhases.includes(phase);
+  $("auctionPanel").hidden=!active;
+  $("contractInfo").hidden=active||taker===null;
+  $("contractInfo").textContent=taker===null?"":BIDS[highestBid]+" · "+seatName(taker);
+  if(!active)return;
+  const isAuction=phase==="auction";
+  $("bidActions").hidden=!isAuction;
+  $("auctionContinue").hidden=isAuction;
+  $("bidHistory").innerHTML=Array.from({length:playerCount},(_,i)=>(firstLead+playerCount-i)%playerCount).filter(seat=>bids[seat]!==null).map(seat=>({seat,bid:bids[seat]})).map(({bid,seat})=>'<span class="bid-chip '+(taker===seat&&bid===highestBid?"leading":"")+'">'+seatName(seat)+' : '+BIDS[bid]+'</span>').join("");
+  for(let bid=0;bid<BIDS.length;bid++){
+    const el=$("bid"+bid);el.disabled=!canHumanBid()||(bid>0&&bid<=highestBid);
+  }
+  $("auctionNote").textContent="";
+  if(isAuction){
+    $("auctionStatus").textContent=canHumanBid()?"À toi de parler":seatName(turn)+" parle…";
+    $("auctionNote").textContent=highestBid?BIDS[highestBid]+" · "+seatName(taker):"Donneur : "+seatName(dealer);
+  }else if(phase==="contract"){
+    $("auctionStatus").textContent=seatName(taker)+" prend · "+BIDS[highestBid];
+    $("auctionNote").textContent=playerCount===5?"Test du jeu · appel au roi et chien à venir":highestBid<=2?"Test du jeu · chien et écart à venir":"Chien fermé · score à venir";
+    $("auctionContinue").textContent="Jouer la donne (test)";
+  }else{
+    $("auctionStatus").textContent=phase==="void"?"Petit sec chez "+seatName(petitSecSeat):"Tous les joueurs ont passé";
+    $("auctionNote").textContent="Donne annulée, nouvelle distribution.";
+    $("auctionContinue").textContent="Redistribuer";
+  }
+}
+function applyBid(seat,bid){
+  if(phase!=="auction"||seat!==turn||bids[seat]!==null||!Number.isInteger(bid)||bid<0||bid>4||(bid>0&&bid<=highestBid))return false;
+  bids[seat]=bid;bidCount++;
+  if(bid>highestBid){highestBid=bid;taker=seat;}
+  if(bidCount===playerCount){phase=highestBid?"contract":"allpass";busy=false;}
+  else {turn=nextSeat(seat);busy=turn!==0;}
+  renderSeats();renderAuction();updateSelection();
+  return true;
+}
+function estimateBid(hand){
+  const trumps=hand.filter(c=>c.suit===4);
+  const bouts=hand.filter(c=>c.suit===5||c.id==="T1"||c.id==="T21").length;
+  const kings=hand.filter(c=>c.suit<4&&c.n===14).length;
+  const queens=hand.filter(c=>c.suit<4&&c.n===13).length;
+  const high=trumps.filter(c=>c.n>=16).length;
+  const voids=suits.filter((s,i)=>!hand.some(c=>c.suit===i)).length;
+  const value=trumps.length*1.35+bouts*3.1+kings*1.7+queens*.65+high*.85+voids*.6+(Math.random()-.5)*1.5+(playerCount===5?1.5:0);
+  return value>=29?4:value>=24?3:value>=19?2:value>=15?1:0;
+}
+async function runAuction(e){
+  while(epoch===e&&phase==="auction"&&turn!==0){
+    busy=true;renderAuction();updateSelection();
+    await wait(PACE.bid);if(epoch!==e||phase!=="auction")return;
+    const bid=estimateBid(hands[turn]);
+    applyBid(turn,bid>highestBid?bid:0);
+  }
+}
+function humanBid(bid){
+  if(!canHumanBid()||!applyBid(0,bid))return;
+  return runAuction(epoch);
+}
+function startPlay(){
+  if(phase!=="contract")return;
+  turn=leader=firstLead;busy=turn!==0;phase=turn===0?"human":"bots";
+  $("play").hidden=false;renderAuction();renderSeats();updateSelection();
+  return advance(epoch);
+}
 function deal(){
   epoch++;
   document.querySelectorAll(".collect-fly").forEach(el=>el.remove());
+  dealer=dealer===null?1:nextSeat(dealer);
+  firstLead=nextSeat(dealer);
   const a=shuffle(deck),handSize=playerCount===5?15:18;
   hands=Array.from({length:playerCount},(_,i)=>a.slice(i*handSize,(i+1)*handSize));
   dog=a.slice(playerCount*handSize);
   $("dogCount").textContent="Chien · "+dog.length+" cartes";
-  selected=null;played=[];round=0;busy=false;turn=leader=0;phase="human";won=Array(playerCount).fill(0);lastWinner=null;trickExpanded=false;collectAnimating=false;
-  hideDog();renderHand();renderSeats();renderTrick();$("next").hidden=true;$("play").hidden=false;
+  selected=null;played=[];round=0;turn=leader=firstLead;won=Array(playerCount).fill(0);lastWinner=null;trickExpanded=false;collectAnimating=false;lastCompleted=null;reviewOpen=false;renderReview();
+  highestBid=0;taker=null;bids=Array(playerCount).fill(null);bidCount=0;
+  const p=hands.findIndex(petitSec);petitSecSeat=p===-1?null:p;
+  phase=petitSecSeat===null?"auction":"void";busy=phase==="auction"&&turn!==0;
+  hideDog();$("dogButton").disabled=true;$("dogButton").title="Chien fermé — gestion du chien dans une prochaine version";
+  $("next").hidden=true;$("play").hidden=true;renderHand();renderSeats();renderTrick();renderAuction();
+  return runAuction(epoch);
 }
 function addPlay(seat,c){
   if(seat!==turn||!legalCards(hands[seat],played).some(x=>x.id===c.id))throw Error("Coup non autorisé");
@@ -122,7 +242,7 @@ function addPlay(seat,c){
   if(seat===0)renderHand();
   renderTrick();renderSeats();updateSelection();
 }
-const PACE={ai:950,showTrick:2200,collect:800,between:450};
+const PACE={bid:950,ai:950,showTrick:2200,collect:800,between:450};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function collectAnimation(winner,e){
   const source=$("trick"),target=$("won"+winner);
@@ -140,11 +260,12 @@ async function finishTrick(e){
   lastWinner=winnerOf(played);phase="collect";busy=true;
   renderSeats();updateSelection();
   await wait(PACE.showTrick);if(epoch!==e)return false;
-  while(trickExpanded&&epoch===e)await wait(100);
+  while((trickExpanded||reviewOpen)&&epoch===e)await wait(100);
   if(epoch!==e)return false;
-  collectAnimating=true;updateTrickView();
+  collectAnimating=true;updateTrickView();updateReviewTargets();
   await collectAnimation(lastWinner,e);if(epoch!==e)return false;
   collectAnimating=false;trickExpanded=false;
+  lastCompleted={winner:lastWinner,cards:played.map(({c,seat})=>({c,seat})),number:round+1};
   won[lastWinner]++;round++;played=[];leader=turn=lastWinner;renderTrick();
   if(!hands.some(h=>h.length)){phase="done";busy=false;renderSeats();updateSelection();return false;}
   phase=turn===0?"human":"bots";busy=true;
@@ -153,10 +274,11 @@ async function finishTrick(e){
 }
 async function advance(e){
   while(epoch===e){
+    if(!await waitForReview(e))return;
     if(played.length===playerCount){if(!await finishTrick(e))return;}
     if(turn===0){busy=false;phase="human";renderSeats();updateSelection();return;}
     busy=true;phase="bots";renderSeats();updateSelection();
-    await wait(PACE.ai);if(epoch!==e)return;
+    await wait(PACE.ai);if(epoch!==e||!await waitForReview(e))return;
     const legal=legalCards(hands[turn],played);
     if(!legal.length)return;
     const c=legal[Math.floor(Math.random()*legal.length)];
@@ -168,12 +290,17 @@ function play(){
   const c=legalCards(hands[0],played).find(x=>x.id===selected);if(!c)return;
   busy=true;phase="bots";selected=null;const e=epoch;addPlay(0,c);return advance(e);
 }
-function setMode(n){if(n===playerCount)return;playerCount=n;$("game").classList.toggle("five",n===5);$("mode4").setAttribute("aria-pressed",String(n===4));$("mode5").setAttribute("aria-pressed",String(n===5));deal()}
+function setMode(n){if(n===playerCount)return;playerCount=n;dealer=null;$("game").classList.toggle("five",n===5);$("mode4").setAttribute("aria-pressed",String(n===4));$("mode5").setAttribute("aria-pressed",String(n===5));deal()}
+for(let bid=0;bid<BIDS.length;bid++)$("bid"+bid).addEventListener("click",()=>humanBid(bid));
+$("auctionContinue").addEventListener("click",()=>{if(phase==="contract")startPlay();else if(phase==="allpass"||phase==="void")deal()});
+$("reviewClose").addEventListener("click",closeReview);
+$("game").addEventListener("click",event=>{const target=event.target.closest(".won-pile.reviewable");if(target)openReview(Number(target.dataset.reviewSeat))});
+$("game").addEventListener("keydown",event=>{const target=event.target.closest(".won-pile.reviewable");if(target&&(event.key==="Enter"||event.key===" ")){event.preventDefault();openReview(Number(target.dataset.reviewSeat))}});
 $("trick").addEventListener("click",toggleTrick);
 $("trick").addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleTrick()}});
 $("mode4").addEventListener("click",()=>setMode(4));
 $("mode5").addEventListener("click",()=>setMode(5));
 $("deal").addEventListener("click",deal);$("play").addEventListener("click",play);
 $("sort").addEventListener("click",()=>{trumpFirst=!trumpFirst;$("sort").innerHTML="⇅ <span>Tri : "+(trumpFirst?"atouts":"couleurs")+"</span>";renderHand()});
-$("dogButton").addEventListener("click",()=>{const f=$("dogFaces");f.className="dog-faces";f.replaceChildren(...dog.map(c=>card(c)));const b=document.createElement("button");b.className="secondary";b.textContent="Masquer";b.style.gridColumn="1 / -1";b.addEventListener("click",hideDog);f.append(b);f.hidden=false;$("dog").classList.add("revealed")});
+$("dogButton").addEventListener("click",()=>{if($("dogButton").disabled)return;const f=$("dogFaces");f.className="dog-faces";f.replaceChildren(...dog.map(c=>card(c)));const b=document.createElement("button");b.className="secondary";b.textContent="Masquer";b.style.gridColumn="1 / -1";b.addEventListener("click",hideDog);f.append(b);f.hidden=false;$("dog").classList.add("revealed")});
 deal();
