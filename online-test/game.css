@@ -1,111 +1,36 @@
-main{max-width:1180px}.play-table{position:relative;height:clamp(280px,43vh,430px);background:radial-gradient(ellipse,#287652,#15513b);border:7px solid #61472c;border-radius:90px;box-shadow:inset 0 0 0 2px #c5a36d,inset 0 0 60px #123820;overflow:hidden}.center-play{position:absolute;inset:23% 18% 21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.play-table .seat{max-width:28%}.seat.turn .avatar{background:#b4edaf;color:#18382a}.seat.taker .avatar{border:3px solid #efcd87}.seat .role{font-size:11px;color:#ffe1a3}.contract{color:#f4dfb1;font-size:13px;font-weight:650;text-align:center}.trick-cards,.detail-cards{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}.trick-cards>div{display:grid;justify-items:center;gap:3px}.trick-cards small{font-size:11px;color:#c5ddcd;max-width:80px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.trick-cards .winner{outline:2px solid #e8c989;border-radius:5px}.play-controls{display:flex;align-items:center;gap:7px;margin:12px 0 7px}.play-controls strong{flex:1;font-size:14px}.play-controls button{min-height:35px;font-size:12px;padding:5px 8px}.room-actions{margin-bottom:8px}.room-actions button{white-space:normal;flex:0 1 auto}.hand-cards{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px 2px;max-width:870px;margin:10px auto 0;justify-items:center}.card{width:100%;max-width:83px;aspect-ratio:0.63;min-height:0;padding:0;position:relative;background:#f6f2e7;border:1px solid #d5c9ad;border-radius:5px;overflow:hidden;container-type:inline-size;color:#1c2523;box-shadow:0 3px 6px #0005}.card.red{color:#a52532}.card.trump,.card.excuse{color:#151515}.historical-face{position:absolute;inset:7% 11%;background-image:url("../tarot-grimaud-1898.webp");background-repeat:no-repeat;background-size:1000% 800%;background-position:var(--sprite-pos)}.card.trump .historical-face{inset:0}.card .index{position:absolute;top:3%;left:3%;font:bold 21cqw Georgia,serif;line-height:.95;z-index:2;display:grid;justify-items:center}.index .symbol{font-size:17cqw}.index.top-right{left:auto;right:3%}.index.bottom{top:auto;bottom:3%;left:auto;right:3%;transform:rotate(180deg)}.index.bottom-left{left:3%;right:auto}.card.trump .index,.card.excuse .index{font-size:25cqw}.card.trump .symbol,.card.excuse .symbol{display:none}.card.trump .historical-face:before,.card.trump .historical-face:after{content:"";position:absolute;left:2%;right:2%;height:20%;background:#f6f2e7;border:1px solid #d5c9ad}.card.trump .historical-face:before{top:2%}.card.trump .historical-face:after{bottom:2%}.trump-mosaic{position:absolute;left:35%;width:30%;height:17%;overflow:hidden;z-index:1}.trump-mosaic.upper{top:3.5%}.trump-mosaic.lower{bottom:3.5%;transform:rotate(180deg)}.mosaic-scan{position:absolute;display:block;width:400%;height:666.666667%;left:-24%;top:-26.666667%;background-image:url("../tarot-grimaud-1898.webp");background-size:1000% 800%;background-position:var(--sprite-pos)}.trick-cards .card,.detail-cards .card{width:clamp(42px,8vw,72px);max-width:72px}.hand-cards .card:disabled{opacity:.55}.hand-cards .card.selected{outline:3px solid #ffdc7f;outline-offset:-3px;transform:translateY(-3px)}.overlay{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:9;padding:12px}.overlay-inner{max-height:90dvh;overflow:auto;width:min(620px,100%)}.overlay-inner table{width:100%;text-align:right;border-collapse:collapse;font-size:13px;margin:15px 0}.overlay-inner th,.overlay-inner td{padding:7px 4px;border-bottom:1px solid #ffffff20}.overlay-inner th:first-child,.overlay-inner td:first-child{text-align:left}.overlay-inner p{margin:8px 0}.center-play .hint{font-size:12px;text-align:center;margin:0}@media(max-width:600px){.play-table{height:290px;border-radius:65px}.center-play{inset:22% 12% 21%}.trick-cards{gap:2px}.trick-cards .card{width:clamp(36px,10vw,62px)}.trick-cards small{max-width:42px;font-size:10px}.hand-cards{gap:4px 1px}.card{border-radius:4px}.hand-cards .index{font-size:23cqw}.hand-cards .index.top-right,.hand-cards .index.bottom:not(.bottom-left){visibility:hidden}.play-controls strong{font-size:12px}}@media(orientation:landscape) and (max-height:520px){header{padding:5px 10px}.play-table{height:206px;border-radius:55px}.hand-cards{grid-template-columns:repeat(9,minmax(0,1fr));max-width:640px;margin-top:5px}.hand-cards .card{max-width:64px}.center-play{inset:15% 23% 16%}.trick-cards .card{width:43px}.play-controls{margin:5px 0}.room-actions button{min-height:30px;font-size:12px;padding:4px 8px}}
-
-/* V0.2.2 — ergonomie commune au solo : main en éventail sur téléphone. */
-.online-game header,.online-game main{max-width:1180px}
-.online-game .game-header-tools{display:flex;align-items:center;gap:12px;min-width:0}
-.online-game .game-header-tools .connection{margin:0;white-space:nowrap;gap:6px}
-.online-game .game-header-tools .connection i{flex:none}
-.online-game .play-controls{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);align-items:center}
-.online-game .play-controls #actions{grid-column:1/-1;grid-row:2;margin:0;min-width:0}
-.online-game #actions:empty,.online-game #detailCards:empty{display:none}
-.online-game #actions:not(:empty){display:flex;gap:5px}
-.online-game #actions button{min-width:0}
-.online-game #detailCards{max-width:100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin;padding:2px}
-.online-game #detailCards .card{flex:none}
-.online-game .has-trick #detailCards{display:none}
-.online-game .hand-cards{grid-template-columns:repeat(var(--cols,9),minmax(0,1fr));--cw:83px}
-.online-game .hand-cards .card{isolation:isolate;opacity:1;background:#f6f2e7}
-.online-game .hand-cards.choosing-card .card:disabled .historical-face{opacity:.55}
-.online-game .hand-cards .card.selected{z-index:10;outline:2px solid #ffdc7f;outline-offset:-2px;box-shadow:0 3px 8px #000b}
-.online-game .overlay-inner{background:#17382d;max-height:calc(100dvh - 24px)}
-.online-game #overlayBody{overflow:auto}
-.online-game .overlay-inner .detail-cards{flex-wrap:wrap}
-.online-game .overlay-inner table{font-variant-numeric:tabular-nums}
-.online-game .overlay-inner th,.online-game .overlay-inner td{white-space:nowrap}
-.online-game .seat.taker .avatar{background:#e8c989;color:#193328}
-.online-game .seat.turn:not(.taker) .avatar{background:#b4edaf;color:#18382a}
-.online-game .seat.turn.taker .avatar{outline:2px solid #b4edaf;outline-offset:1px}
-.online-game .seat .role{font-weight:650}
+/* Le tapis, les cartes, les panneaux et les scores utilisent ../style.css (mode solo). */
+.online-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:#bfd6c8;flex-wrap:wrap}
+.connection{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.connection i{width:8px;height:8px;border-radius:50%;background:#ffb4a3;display:inline-block}
+.connection.online i{background:#bce5a5}
+.tools a.secondary{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+#message{position:fixed;z-index:120;top:8px;left:50%;transform:translateX(-50%);max-width:90vw;background:#193c2e;border:1px solid #e8c989;padding:6px 12px;border-radius:6px;font-size:12px;color:#f6f1e4}
+.seat-name strong{max-width:140px;overflow-wrap:anywhere}
+#annView{white-space:nowrap}
+.online-game .hand .card[aria-disabled=true]{cursor:default}
+.online-game .hand .card.unplayable{filter:brightness(.65)}
+.online-game .review-panel{max-width:92vw}
 @media(max-width:600px) and (orientation:portrait){
- .online-game .game-header-tools{gap:5px}
- .online-game .game-header-tools .connection{font-size:10px;white-space:normal;line-height:1.1;max-width:80px}
- .online-game .game-header-tools .button{font-size:12px;padding:8px;min-height:34px}
- .online-game .brand{gap:5px}
- .online-game .brand h1 small{display:block;font-size:9px}
- .online-game .brand p{font-size:11px}
- .online-game .play-controls{gap:4px}
- .online-game .play-controls button{font-size:10px;padding:4px 5px}
+ .online-meta{gap:3px;font-size:10px}
+ .online-game header{flex-wrap:wrap}
+ .online-game .tools{margin-left:auto}
+ .online-game .tools a{font-size:11px;padding:5px 7px;min-height:34px}
+ .online-game .seat-name strong{max-width:80px}
 }
 @media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
- .online-game{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:auto;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
- .online-game header{flex:none;width:100%;min-height:32px;padding:2px 8px;margin:0;gap:5px}
- .online-game .brand{gap:6px}
- .online-game .brand img{width:26px;height:26px;border-radius:6px}
- .online-game .brand>div{display:flex;align-items:center;gap:8px}
- .online-game .brand h1{font-size:19px;white-space:nowrap}
- .online-game .brand h1 small{font-size:9px}
- .online-game .brand p{font-size:10px;white-space:nowrap}
- .online-game .game-header-tools{gap:8px}
- .online-game .game-header-tools .connection{font-size:10px}
- .online-game .game-header-tools .connection i{width:7px;height:7px}
- .online-game .game-header-tools .button{font-size:11px;min-height:25px;padding:3px 8px}
- .online-game main{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:none;padding:2px 6px;margin:0;gap:0}
- .online-game #message:not([hidden]){flex:none;max-height:38px;overflow:auto;font-size:11px;padding:3px 6px;margin:0 0 2px}
- .online-game #gameArea{flex:1;min-height:0;display:grid;grid-template-rows:minmax(100px,1fr) auto auto;gap:1px}
- .online-game .play-table{height:auto;min-height:100px;border-radius:38px;border-width:4px;box-shadow:inset 0 0 0 1px #c5a36d,inset 0 0 30px #123820}
- .online-game .play-table .seat{display:grid;grid-template-columns:25px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:center;justify-items:start;text-align:left;gap:0 4px;max-width:29%;min-width:80px}
- .online-game .play-table .seat .avatar{grid-row:1/4;grid-column:1;width:23px;height:23px;font-size:11px}
- .online-game .play-table .seat .name{grid-column:2;font-size:11px;line-height:1.05;max-width:100%}
- .online-game .play-table .seat small{grid-column:2;font-size:9px;white-space:nowrap;line-height:1.12}
- .online-game .play-table .seat .role{font-size:9px}
- .online-game .play-table .seat[data-relative="0"]{top:84%!important}
- .online-game #gameArea[data-players="4"] .seat[data-relative="2"]{top:16%!important}
- .online-game .center-play{inset:25px 21% 23px;gap:1px;justify-content:center}
- .online-game #gameArea[data-players="5"] .center-play{inset:16px 21% 23px}
- .online-game .contract{font-size:11px;line-height:1.1}
- .online-game .center-play .hint{font-size:10px;line-height:1.1}
- .online-game .trick-cards{gap:3px;flex-wrap:nowrap}
- .online-game .trick-cards>div{gap:1px}
- .online-game .trick-cards .card{width:clamp(28px,10.5dvh,53px);max-width:53px}
- .online-game .trick-cards small{font-size:9px;max-width:55px;line-height:1}
- .online-game #detailCards .card{width:clamp(22px,9dvh,40px)}
- .online-game .play-controls{display:flex;flex-wrap:nowrap;gap:4px;margin:0;min-height:28px;align-items:center;padding:1px 2px}
- .online-game .play-controls strong{font-size:11px;flex:0 1 auto;min-width:75px;max-width:37%;line-height:1.1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
- .online-game .play-controls #actions{display:flex;flex:1;gap:3px;margin:0;min-width:0;flex-wrap:nowrap}
- .online-game .play-controls #actions:empty{display:none}
- .online-game .play-controls #actions button{font-size:10px;padding:3px 5px;line-height:1.1;min-height:27px;white-space:normal}
- .online-game .play-controls>button{margin:0;font-size:10px;min-height:26px;padding:3px 6px;flex:none}
- .online-game .play-controls #lastTrick{margin-left:auto}
- .online-game .hand-cards{
-  --cw:min(calc((100vw - 120px)/6.36),clamp(38px,19dvh,85px));
-  --ch:calc(var(--cw)*1.58);--step:calc(var(--cw)*.67);--row-step:calc(var(--ch)*.50);
-  width:100%;max-width:none;margin:0;padding:5px 0 0;min-height:0;
-  display:grid;grid-template-columns:repeat(var(--cols-rest,8),var(--step)) var(--cw);grid-auto-rows:var(--row-step);gap:0;
-  justify-content:center;justify-items:start;align-items:start;height:calc(var(--ch) + 5px);overflow:visible
- }
- .online-game #gameArea[data-players="5"] .hand-cards{--cw:min(calc((100vw - 105px)/5.69),clamp(38px,19dvh,85px))}
- .online-game #gameArea[data-phase="discard"] .hand-cards{--cw:min(calc((100vw - 105px)/8.37),clamp(35px,18dvh,72px))}
- .online-game #gameArea[data-phase="discard"][data-players="5"] .hand-cards{--cw:min(calc((100vw - 105px)/6.36),clamp(35px,18dvh,72px))}
- .online-game .hand-cards.two-rows{height:calc(var(--ch) + 5px);overflow:hidden}
- .online-game .hand-cards .card{width:var(--cw);height:var(--ch);max-width:none;min-width:0;flex:none;border-radius:4px;isolation:isolate;z-index:0}
- .online-game .hand-cards .card.selected{z-index:10;transform:translateY(-3px)}
- .online-game .hand-cards .index{font-size:23cqw}
- .online-game .hand-cards .index .symbol{font-size:18cqw}
- .online-game .hand-cards .index.top-right,.online-game .hand-cards .index.bottom:not(.bottom-left){visibility:visible}
- .online-game .hand-cards:empty{height:4px;padding:0}
- .online-game footer{display:none}
- .online-game .overlay-inner{width:min(680px,100%);padding:10px;max-height:calc(100dvh - 16px)}
- .online-game .overlay-inner h2{font-size:21px}
- .online-game .overlay-inner .secondary{min-height:30px;font-size:12px;padding:4px 8px}
- .online-game .overlay-inner p{font-size:12px;margin:6px 0}
- .online-game .overlay-inner table{font-size:12px;margin:7px 0}
- .online-game .overlay-inner th,.online-game .overlay-inner td{padding:5px 3px}
+ .online-meta{font-size:10px;gap:6px;flex-wrap:nowrap}
+ .online-game .tools a{padding:3px 7px;min-height:27px;font-size:11px}
+ .online-game .seat-name strong{max-width:110px}
+ .online-game .action button{padding:3px 6px;font-size:10px}
+ .online-game .hand-info{gap:5px}
+ .online-game #subtitle{white-space:nowrap}
+ .online-game .connection #status{font-size:9px}
 }
-@media(orientation:landscape) and (max-height:300px) and (max-width:1100px){
- .online-game .brand p{display:none}
- .online-game .hand-cards{--cw:min(calc((100vw - 120px)/6.36),clamp(34px,17dvh,52px))}
- .online-game #gameArea[data-players="5"] .hand-cards{--cw:min(calc((100vw - 105px)/5.69),clamp(34px,17dvh,52px))}
- .online-game .play-table .seat .avatar{width:19px;height:19px}
- .online-game .center-play{inset:20px 21% 18px}
- .online-game .trick-cards .card{width:27px}
+@media(orientation:landscape) and (max-height:320px) and (max-width:1100px){.online-game #subtitle{display:none}}
+.online-game .online-meta>span,.online-game .online-meta #status{display:inline-flex}
+.online-game .brand .online-meta span{font-size:inherit}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+ .online-game .online-meta>span,.online-game .online-meta #status{display:inline-flex!important}
+ .online-game .online-meta{gap:4px}
 }
+@media(orientation:landscape) and (max-height:320px) and (max-width:1100px){.online-game .online-meta #subtitle{display:none!important}}

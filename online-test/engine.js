@@ -248,7 +248,7 @@ export function botAction(s){
  }return null;
 }
 export function project(s){
- return {rev:s.rev,n:s.n,number:s.number,roster:s.roster.map(({name,uid})=>({name,human:!!uid})),phase:s.phase,turn:s.turn,leader:s.leader,dealer:s.dealer,bids:s.bids,bid:s.bid,taker:s.taker,called:s.called,partner:s.partnerPublic?s.partner:null,dogCount:s.dog.length,shownDog:["dog","discard"].includes(s.phase)?s.shownDog:[],shownTrumps:s.shownTrumps,trick:s.trick,last:s.history.at(-1)||null,won:s.won,counts:s.hands.map(h=>h.length),lastWinner:s.lastWinner,handfuls:s.handfuls,chelem:s.chelem,result:s.result,totals:s.totals,ledger:s.ledger,voidSeat:s.voidSeat??null};
+ return {rev:s.rev,n:s.n,number:s.number,roster:s.roster.map(({name,uid})=>({name,human:!!uid})),phase:s.phase,turn:s.turn,leader:s.leader,dealer:s.dealer,bids:s.bids,bid:s.bid,taker:s.taker,called:s.called,partner:s.partnerPublic?s.partner:null,partnerPublic:s.partnerPublic,reserveInfo:s.reserve?{attack:s.reserve.attack,label:s.reserve.label}:null,dogCount:s.dog.length,shownDog:["dog","discard"].includes(s.phase)?s.shownDog:[],shownTrumps:s.shownTrumps,trick:s.trick,last:s.history.at(-1)||null,won:s.won,counts:s.hands.map(h=>h.length),lastWinner:s.lastWinner,handfuls:s.handfuls,chelem:s.chelem,result:s.result,totals:s.totals,ledger:s.ledger,voidSeat:s.voidSeat??null};
 }
 export function privateView(s,i){
  const h=s.hands[i],active=s.turn===i;

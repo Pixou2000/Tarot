@@ -1,5 +1,5 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.2.3";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.2.3";
+import {firebaseConfig} from "./firebase-config.js?v=0.3.0";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.0";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
 let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;
@@ -11,84 +11,200 @@ const node=(tag,cls,t)=>{const a=document.createElement(tag);if(cls)a.className=
 const member=r=>Object.values(r?.seats||{}).some(s=>s.uid===uid);
 const present=u=>Object.values(room?.presence?.[u]||{}).some(Boolean);
 const roster=()=>Array.from({length:room.meta.size},(_,i)=>room.seats?.[i]?{name:room.seats[i].name,uid:room.seats[i].uid}:{name:"IA "+(i+1),uid:null});
-function connection(){const h=room?.meta?.host;$("status").textContent=!connected?"Connexion interrompue…":!room?"Connexion au salon…":h&&!present(h)&&!host?"Hôte déconnecté · partie en pause":"Serveur connecté";$("connection").className="connection "+(connected?"online":"offline")}
+function connection(){const h=room?.meta?.host;$("status").textContent=!connected?"Connexion interrompue…":!room?"Connexion au salon…":h&&!present(h)&&!host?"Hôte déconnecté · partie en pause":"Serveur connecté";$("connection").className="connection "+(connected&&(host||present(h))?"online":"offline")}
 function card(c,action,selected=false,disabled=false){
- const el=node(action?"button":"div","card"+(c.red?" red":"")+(c.suit===4?" trump":c.suit===5?" excuse":"")+(selected?" selected":""));
+ const el=node(action?"button":"div","card historical"+(c.red?" red":"")+(c.suit===4?" trump":c.suit===5?" excuse":"")+(selected?" selected":""));
  const tile=c.suit===4?55+c.n:c.suit===5?77:c.suit*14+(c.n-1),pos=(tile%10*100/9)+"% "+(Math.floor(tile/10)*100/7)+"%";
  const face=node("span","historical-face");face.style.setProperty("--sprite-pos",pos);el.append(face);
  if(c.suit===4)for(const side of ["upper","lower"]){const m=node("span","trump-mosaic "+side),scan=node("span","mosaic-scan");scan.style.setProperty("--sprite-pos",pos);m.append(scan);el.append(m)}
  for(const cls of ["index","index top-right","index bottom bottom-left","index bottom"]){const span=node("span",cls,c.rank);span.append(node("span","symbol",c.symbol));el.append(span)}
- el.title=c.name;el.setAttribute("aria-label",c.name);if(action){el.type="button";el.disabled=disabled;el.setAttribute("aria-pressed",String(selected));el.onclick=action}return el;
+ el.title=c.name;el.setAttribute("aria-label",c.name);if(action){el.type="button";el.setAttribute("aria-disabled",String(disabled));el.setAttribute("aria-pressed",String(selected));el.onclick=disabled?null:action}return el;
 }
-function button(label,fn,primary=true,disabled=false){const b=node("button",primary?"primary":"secondary",label);b.disabled=disabled;b.onclick=fn;$("actions").append(b);return b}
+let trumpFirst=false,expanded=false,review=null,previous=null,annRead=false,announcementKey="",annTimer=null,scoreSeen=-1;
+const handfulNames=["Simple poignée","Double poignée","Triple poignée"];
+const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:1}),signed=n=>(n>0?"+":"")+fmt(n);
+const name=(s,i)=>s.roster[i]?.name||"";
+const relative=(s,i)=>(i-priv.seat+s.n)%s.n;
+const absolute=(s,i)=>(i+priv.seat)%s.n;
+const seatIds=s=>s.n===5?["playerStatus","east","north","northwest","west"]:["playerStatus","east","north","west"];
 function controls(){
  const s=publicState,h=priv;return !!(connected&&!closed&&s&&h&&s.rev===h.rev&&!pending&&s.turn===h.seat&&(host||present(room.meta.host)));
 }
-const position=(i,n)=>n===4?[[50,86],[86,50],[50,14],[14,50]][i]:[[50,86],[86,57],[74,15],[26,15],[14,57]][i];
-// An interface error must never interrupt the host transaction scheduler.
-function render(){
- try{renderGame()}
- catch(e){console.error("Affichage de la partie :",e);msg("Erreur d’affichage. Actualise la page pour retrouver la partie.")}
+function button(parent,label,fn,primary=true,disabled=false){const b=node("button",primary?"primary":"secondary",label);b.type="button";b.disabled=disabled;b.onclick=fn;$(parent).append(b);return b}
+function reserve(s){
+ if(s.reserveInfo)return s.reserveInfo;
+ if(!s.bid||["auction","call","dog","discard","allpass","void"].includes(s.phase))return null;
+ return {attack:s.bid!==4,label:s.bid<=2?"Écart":"Chien"};
 }
+function pileModel(s){
+ const grouped=s.taker!==null&&(s.n===4||s.partnerPublic||s.partner!==null||s.phase==="done"),isAttack=i=>i===s.taker||i===s.partner;
+ const defender=Array.from({length:s.n},(_,i)=>i).find(i=>!isAttack(i));
+ const target=i=>grouped?(isAttack(i)?s.taker:defender):i;
+ const counts=Array(s.n).fill(0);s.won.forEach((v,i)=>counts[target(i)]+=v);
+ const r=reserve(s),rSeat=r?(r.attack?s.taker:grouped?defender:null):null;
+ return {counts,target,r,rSeat};
+}
+function badges(s,i){
+ const list=[];
+ if(!terminal(s)&&s.leader===i&&s.phase!=="auction"){const b=node("span","opener-mark","↗");b.title="Entame du pli";list.push(b)}
+ if(s.taker===i&&s.phase!=="auction"){const b=node("span","taker-mark","P");b.title="Preneur";list.push(b)}
+ if(s.partner===i){const b=node("span","taker-mark","A");b.title="Partenaire";list.push(b)}
+ const h=s.handfuls.find(x=>x.seat===i);if(h){const b=node("span","handful-mark",String(h.level+1)+"P");b.title=handfulNames[h.level];list.push(b)}
+ return list;
+}
+function roleClasses(el,s,i){
+ el.classList.toggle("is-turn",!terminal(s)&&s.turn===i);
+ el.classList.toggle("is-taker",s.phase!=="auction"&&s.taker===i);
+ el.classList.toggle("is-opener",!terminal(s)&&s.phase!=="auction"&&s.leader===i);
+ el.classList.toggle("is-partner",s.partner===i);
+ el.classList.toggle("is-winner",s.phase==="collect"&&s.lastWinner===i);
+}
+function drawPile(el,s,i,m){
+ const count=m.counts[i]+(m.rSeat===i?1:0),label=m.counts[i]+" pli(s)"+(m.rSeat===i?" + "+m.r.label:"");
+ el.replaceChildren(node("i","back pile-back"),node("span","",String(count)));
+ el.classList.toggle("empty",!count);
+ const available=!!s.last&&m.target(s.last.winner)===i;
+ el.classList.toggle("reviewable",available);el.tabIndex=available?0:-1;el.setAttribute("role",available?"button":"img");el.setAttribute("aria-label",label+(available?" · consulter le dernier pli":""));el.title=label;
+ el.onclick=available?()=>{review=review?null:s.last;expanded=false;render()}:null;
+ el.onkeydown=available?e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();el.onclick()}}:null;
+}
+function renderSeats(s,h,m){
+ const ids=seatIds(s);$("northwest").hidden=s.n!==5;if(s.n!==5)$("northwest").replaceChildren();
+ for(let rel=1;rel<s.n;rel++){
+  const i=absolute(s,rel),p=s.roster[i],el=$(ids[rel]);roleClasses(el,s,i);
+  const info=node("div","seat-info"),av=node("span","avatar",p.human?Array.from(p.name)[0].toUpperCase():"IA"),nm=node("div","seat-name"),strong=node("strong","",p.name);
+  strong.append(...badges(s,i));nm.append(strong,node("small","",s.counts[i]+" cartes"));info.append(av,nm);
+  const back=node("div","opponent-hand");for(let j=0;j<Math.min(s.counts[i],9);j++)back.append(node("i","back"));
+  const pile=node("div","won-pile");pile.id="won"+rel;drawPile(pile,s,i,m);el.replaceChildren(info,back,pile);
+ }
+ $("selfName").textContent=name(s,h.seat);$("selfRole").replaceChildren(...badges(s,h.seat));
+ $("playerStatus").querySelector(".your-icon").textContent=Array.from(name(s,h.seat))[0].toUpperCase();
+ $("count").textContent=h.hand.length+" cartes";
+ $("landscapeCount").replaceChildren(document.createTextNode(name(s,h.seat)+" · "+h.hand.length+" cartes"),...badges(s,h.seat));
+ for(const el of [$("playerStatus"),$("landscapeCount")])roleClasses(el,s,h.seat);
+ drawPile($("won0"),s,h.seat,m);
+ $("dog").hidden=["dog","discard"].includes(s.phase)||(s.dogCount===0&&(!m.r||m.rSeat!==null));
+ $("dogCount").textContent=s.dogCount?"Chien · "+s.dogCount+" cartes":"Chien · défense";
+ $("dogButton").disabled=true;
+}
+function renderTrick(s){
+ $("trick").replaceChildren(...s.trick.map(x=>{const el=card(x.c);el.classList.add("played");el.dataset.seat=String(relative(s,x.seat));el.setAttribute("aria-label",name(s,x.seat)+" : "+x.c.name);return el}));
+ $("trick").classList.toggle("active",!!s.trick.length);$("trick").classList.toggle("expanded",expanded&&!!s.trick.length);
+ $("trick").setAttribute("aria-expanded",String(expanded));$("trick").tabIndex=s.trick.length?0:-1;
+ $("reviewPanel").hidden=!review;$("playCenter").classList.toggle("reviewing",!!review);
+ if(review){$("reviewTitle").textContent="Pli "+review.number+" · "+name(s,review.winner);$("reviewCards").replaceChildren(...review.cards.map(x=>{const d=node("div","review-card-col");d.append(node("span","review-seat",name(s,x.seat)),card(x.c));return d}))}
+}
+function renderPreparation(s,h,active){
+ const auction=["auction","void","allpass"].includes(s.phase);$("auctionPanel").hidden=!auction;$("bidActions").hidden=s.phase!=="auction";$("auctionContinue").hidden=!host||!terminal(s);
+ if(auction){
+  $("auctionStatus").textContent=s.phase==="auction"?(active?"À toi de parler":name(s,s.turn)+" parle…"):s.phase==="void"?"Petit sec chez "+name(s,s.voidSeat):"Tous les joueurs ont passé";
+  const first=(s.dealer+s.n-1)%s.n;
+  $("bidHistory").replaceChildren(...Array.from({length:s.n},(_,j)=>(first+s.n-j)%s.n).filter(i=>s.bids[i]!==null).map(i=>node("span","bid-chip"+(s.taker===i?" leading":""),name(s,i)+" : "+bids[s.bids[i]])));
+  $("auctionNote").textContent=s.phase==="auction"?(s.bid?bids[s.bid]+" · "+name(s,s.taker):"Donneur : "+name(s,s.dealer)):"Donne annulée";
+  $("auctionContinue").textContent="Redistribuer";$("auctionContinue").disabled=!connected||processing;
+  for(let i=0;i<5;i++)$("bid"+i).disabled=!active||s.phase!=="auction"||(i>0&&i<=s.bid);
+ }
+ const prep=["call","dog","discard"].includes(s.phase);$("prepPanel").hidden=!prep;$("prepCards").replaceChildren();$("prepActions").replaceChildren();$("prepNext").hidden=true;
+ if(prep){
+  $("prepTitle").textContent=s.phase==="call"?name(s,s.taker)+" · appel au roi":s.phase==="dog"?"Chien · "+name(s,s.taker):name(s,s.taker)+" · écart";
+  $("prepNote").textContent=s.phase==="call"?(active?"Choisis la carte appelée":"Le preneur choisit son partenaire"):s.phase==="discard"?(active?"Choisis "+h.discard.count+" cartes · ni roi ni bout":"Le preneur constitue son écart"):"";
+  if(s.phase==="call"&&active)for(const c of h.call)$("prepCards").append(card(c,()=>send("call",c.id)));
+  if(s.phase==="dog"){for(const c of s.shownDog)$("prepCards").append(card(c));$("prepNext").hidden=!active;$("prepNext").textContent="Prendre le chien";$("prepNext").onclick=()=>send("dog",null)}
+ }
+ const choose=active&&["handful","chelem"].includes(s.phase);
+ $("annOverlay").hidden=!choose&&(!annRead||(annRead==="auto"&&active));$("annActions").replaceChildren();$("annCards").replaceChildren();
+ if(choose){
+  $("annTitle").textContent=s.phase==="chelem"?"Chelem":"Poignée";$("annNote").textContent=s.phase==="chelem"?"Souhaites-tu annoncer un chelem ?":"Choisis ton annonce. La sélection des atouts est automatique.";
+  if(s.phase==="chelem"){button("annActions","Pas de chelem",()=>send("chelem",false),false);button("annActions","Annoncer le chelem",()=>send("chelem",true))}
+  else{button("annActions","Ne pas annoncer",()=>send("handful",-1),false);for(const opt of h.handful)button("annActions",handfulNames[opt.level],()=>send("handful",opt.level))}
+ }else if(annRead){
+  $("annTitle").textContent="Annonces";$("annNote").textContent=[...s.handfuls.map(x=>name(s,x.seat)+" · "+handfulNames[x.level]),s.shownTrumps.length?"Atout(s) écarté(s) montré(s)":"",s.chelem?"Chelem annoncé":""].filter(Boolean).join(" · ");
+  if(s.shownTrumps.length)for(const c of s.shownTrumps)$("annCards").append(card(c));
+  for(const x of (annRead==="auto"?s.handfuls.slice(-1):s.handfuls))for(const c of x.cards)$("annCards").append(card(c));
+  button("annActions","Fermer",()=>{annRead=false;render()},false)
+ }
+ $("annView").hidden=!s.handfuls.length&&!s.shownTrumps.length&&!s.chelem;
+}
+function renderHand(s,h,active){
+ const discard=s.phase==="discard"&&s.turn===h.seat&&h.discard;
+ $("game").classList.toggle("making-discard",!!discard);
+ const order=c=>trumpFirst?(c.suit===4?0:c.suit===5?1:c.suit+2):c.suit;
+ $("hand").replaceChildren(...[...h.hand].sort((a,b)=>order(a)-order(b)||a.n-b.n).map(c=>{
+  const allowed=active&&(discard?(h.discard.normal.includes(c.id)||(h.discard.normal.length<h.discard.count&&h.discard.normal.every(id=>selection.has(id))&&h.discard.trump.includes(c.id))):s.phase==="play"&&h.legal.includes(c.id));
+  const el=card(c,()=>{if(!controls()||!allowed)return;if(discard){if(selection.has(c.id)){selection.delete(c.id);if(h.discard.normal.includes(c.id))for(const id of h.discard.trump)selection.delete(id)}else if(selection.size<h.discard.count)selection.add(c.id)}else{if(selection.has(c.id)){send("play",c.id);return}selection.clear();selection.add(c.id)}render()},selection.has(c.id),!allowed);el.classList.toggle("unplayable",active&&(!!discard||s.phase==="play")&&!allowed);return el
+ }));
+ $("play").hidden=!discard&&!(["play","collect"].includes(s.phase));
+ $("play").disabled=!active||(discard?selection.size!==h.discard.count:s.phase!=="play"||selection.size!==1);
+ $("play").textContent=discard?"Valider l’écart ("+selection.size+"/"+h.discard.count+")":"Jouer la carte";
+ $("play").onclick=()=>send(discard?"discard":"play",discard?[...selection]:[...selection][0]);
+ $("next").hidden=s.phase!=="done";$("next").textContent="Résultat";
+ const who=s.turn===h.seat?"À toi":name(s,s.turn);
+ const instructions={auction:who+" de parler",call:who+" d’appeler",dog:who+" de prendre le chien",discard:who+" de faire l’écart",chelem:who+" d’annoncer le chelem",handful:who+" d’annoncer une poignée",play:active?(selection.size?"À toi · "+h.hand.find(c=>selection.has(c.id))?.name:"À toi de jouer"):who+" joue…",collect:name(s,s.lastWinner)+" remporte le pli",allpass:"Tous les joueurs ont passé",void:"Petit sec",done:"Donne terminée · "+signed(s.result?.scores[h.seat]||0)+" pts"};
+ $("hint").textContent=pending?"Envoi…":review?"Dernier pli · la partie continue":instructions[s.phase]||"";
+ $("contractInfo").hidden=!s.bid||s.phase==="auction";$("contractInfo").textContent=bids[s.bid]+" · "+name(s,s.taker)+(s.called?" · "+s.called.name:"")+(s.chelem?" · Chelem":"");
+}
+function animateCollect(a,s,m){
+ if(!a||!s.last)return;const b=$("won"+relative(s,m.target(s.last.winner)))?.getBoundingClientRect();if(!b||!a.width||!b.width)return;
+ const fly=node("div","collect-fly");for(let i=0;i<3;i++)fly.append(node("i","back"));
+ const x=a.left+a.width/2,y=a.top+a.height/2;fly.style.left=x+"px";fly.style.top=y+"px";document.body.append(fly);
+ if(fly.animate)fly.animate([{transform:"translate(-50%,-50%) scale(1)"},{transform:"translate(-50%,-50%) translate("+(b.left+b.width/2-x)+"px,"+(b.top+b.height/2-y)+"px) scale(.38)"}],{duration:650,easing:"ease-in-out",fill:"forwards"});
+ setTimeout(()=>fly.remove(),670)
+}
+function render(){try{renderGame()}catch(e){console.error("Affichage de la partie :",e);msg("Erreur d’affichage. Actualise la page pour retrouver la partie.")}}
 function renderGame(){
- connection();if(closed)return;if(!publicState||!priv){if(!closed&&!hostFault)msg("En attente de l’hôte et de la distribution…");return}
- if(publicState.rev!==priv.rev)return;
- const s=publicState,h=priv,me=h.seat;
- if(shownRev!==s.rev){shownRev=s.rev;selection.clear();pending=null;msg()}
- const active=controls();
- $("gameArea").dataset.phase=s.phase;
- $("gameArea").dataset.players=String(s.n);
- const columns=s.phase==="discard"&&h.hand.length>(s.n===5?15:18)?(s.n===5?9:12):(s.n===5?8:9);
- $("hand").style.setProperty("--cols",String(columns));
- $("hand").style.setProperty("--cols-rest",String(columns-1));
- $("hand").classList.toggle("two-rows",h.hand.length>columns);
- $("hand").classList.toggle("choosing-card",active&&["play","discard"].includes(s.phase));
- $("gameArea").classList.toggle("has-trick",s.trick.length>0);
- $("gameArea").hidden=false;$("subtitle").textContent="Donne "+s.number+" · "+s.n+" joueurs";
- const names=s.roster.map(x=>x.name);
- const turnName=s.turn===me?"À toi":names[s.turn];
- $("contract").textContent=s.bid?bids[s.bid]+" · "+names[s.taker]+(s.called?" · Appel "+s.called.name:"")+(s.chelem?" · Chelem annoncé":""):"Enchères";
- $("seatLayer").replaceChildren();
- for(let seat=0;seat<s.n;seat++){
-  const rel=(seat-me+s.n)%s.n,[x,y]=position(rel,s.n),p=s.roster[seat],el=node("div","seat"+(seat===me?" you":"")+(seat===s.turn&&!terminal(s)?" turn":"")+(seat===s.taker?" taker":""));el.style.left=x+"%";el.style.top=y+"%";el.dataset.relative=String(rel);
-  el.append(node("div","avatar",p.human?Array.from(p.name)[0].toUpperCase():"IA"),node("div","name",p.name),node("small","",s.counts[seat]+" cartes · "+s.won[seat]+" pli(s)"));
-  const role=s.phase==="auction"&&s.bids[seat]!==null?bids[s.bids[seat]]:seat===s.taker?"Preneur":s.partner===seat?"Partenaire":seat===s.leader?"Entame":"";
-  if(role)el.append(node("small","role",role));$("seatLayer").append(el);
+ connection();if(closed)return;if(!publicState||!priv){if(!hostFault)msg("En attente de l’hôte et de la distribution…");return}if(publicState.rev!==priv.rev)return;
+ const s=publicState,h=priv,changed=shownRev!==s.rev;
+ let a=null;if(changed){
+  if(previous?.number!==s.number){expanded=false;review=null;annRead=false;announcementKey="";clearTimeout(annTimer);$("scoreOverlay").hidden=true}
+  else if(previous?.phase==="collect"&&s.last&&s.last.number!==previous.last?.number){a=$("trick").getBoundingClientRect();review=expanded?s.last:null;expanded=false}
+  else if(review&&s.last?.number!==review.number)review=null;
+  shownRev=s.rev;selection.clear();pending=null;msg();
+  const key=s.number+":"+s.handfuls.length+":"+s.shownTrumps.length+":"+s.chelem;
+  if(previous?.number===s.number&&announcementKey&&key!==announcementKey&&(s.handfuls.length||s.shownTrumps.length||s.chelem)){
+   if(!annRead){annRead="auto";clearTimeout(annTimer);annTimer=setTimeout(()=>{if(annRead==="auto"){annRead=false;render()}},2200)}
+  }
+  announcementKey=key;
  }
- $("trick").replaceChildren();
- for(const x of s.trick){const d=node("div",s.phase==="collect"&&x.seat===s.lastWinner?"winner":"");d.append(card(x.c),node("small","",names[x.seat]));$("trick").append(d)}
- const lastHandful=s.handfuls.at(-1);
- $("announcement").textContent=s.phase==="collect"?names[s.lastWinner]+" remporte le pli":lastHandful&&!s.last?names[lastHandful.seat]+" · "+["Simple","Double","Triple"][lastHandful.level]+" poignée":s.shownTrumps.length&&!s.last?"Atout(s) écarté(s) montré(s)":"";
- const instructions={auction:turnName+" de parler",call:turnName+" d’appeler un honneur",dog:turnName+" de prendre le chien",discard:turnName+" de faire l’écart",chelem:turnName+" d’annoncer le chelem",handful:turnName+" d’annoncer une poignée",play:turnName+" de jouer",collect:names[s.lastWinner]+" remporte le pli",allpass:"Tous les joueurs ont passé",void:"Petit sec : "+names[s.voidSeat],done:s.result?.success?"Contrat réussi":"Contrat chuté"};
- $("turnLabel").textContent=(pending?"Envoi en cours…":instructions[s.phase]||"");
- $("lastTrick").hidden=!s.last;$("actions").replaceChildren();$("detailCards").replaceChildren();$("hand").replaceChildren();
- const showCards=a=>{for(const c of a)$("detailCards").append(card(c))};
- if(["dog","discard"].includes(s.phase))showCards(s.shownDog);else if(s.shownTrumps.length&&!s.last)showCards(s.shownTrumps);
- if(lastHandful&&!s.last){showCards(lastHandful.cards)}
- if(s.phase==="auction"&&active)for(let i=0;i<5;i++)button(bids[i],()=>send("bid",i),i>0,i>0&&i<=s.bid);
- if(s.phase==="call"&&active)for(const c of h.call)$("detailCards").append(card(c,()=>send("call",c.id)));
- if(s.phase==="dog"&&active)button("Prendre le chien",()=>send("dog",null));
- if(s.phase==="chelem"&&active){button("Pas de chelem",()=>send("chelem",false),false);button("Annoncer le chelem",()=>send("chelem",true))}
- if(s.phase==="handful"&&active){button("Ne pas annoncer",()=>send("handful",-1),false);for(const opt of h.handful)button(["Simple","Double","Triple"][opt.level]+" poignée",()=>send("handful",opt.level))}
- if(s.phase==="discard"&&h.discard&&s.turn===me)button("Valider l’écart ("+selection.size+"/"+h.discard.count+")",()=>send("discard",[...selection]),true,!active||selection.size!==h.discard.count);
- if(s.phase==="play"&&s.turn===me)button("Jouer la carte",()=>send("play",[...selection][0]),true,!active||selection.size!==1);
- if(terminal(s)&&host)button("Nouvelle donne",()=>nextDeal(),true,!connected||processing);
- if(host&&hostFault){msg(hostFault);button("Relancer la synchronisation",()=>{hostFault="";attemptedKey=null;msg();render();schedule()},false,!connected||processing)}
- if(s.phase==="done")button("Voir le résultat",showScore,false);
- $("detailsButton").hidden=!(s.trick.length&&$("detailCards").childElementCount);
- $("detailsButton").onclick=()=>{const b=overlay("Cartes annoncées"),d=node("div","detail-cards");for(const c of $("detailCards").children)d.append(c.cloneNode(true));b.append(d)};
- for(const c of [...h.hand].sort((a,b)=>a.suit-b.suit||a.n-b.n)){
-  const discard=s.phase==="discard"&&h.discard&&active,possible=discard?(h.discard.normal.includes(c.id)||(h.discard.normal.length<h.discard.count&&h.discard.normal.every(id=>selection.has(id))&&h.discard.trump.includes(c.id))):s.phase==="play"&&active&&h.legal.includes(c.id);
-  $("hand").append(card(c,()=>{if(!controls())return;if(discard){if(selection.has(c.id)){selection.delete(c.id);if(h.discard.normal.includes(c.id))for(const id of h.discard.trump)selection.delete(id)}else if(selection.size<h.discard.count)selection.add(c.id)}else{if(selection.has(c.id)){send("play",c.id);return}selection.clear();selection.add(c.id)}render()},selection.has(c.id),!possible&&!selection.has(c.id)));
- }
+ const active=controls(),m=pileModel(s);
+ $("game").hidden=false;$("game").classList.toggle("five",s.n===5);$("subtitle").textContent="Donne "+s.number+" · "+s.n+" joueurs";
+ $("deal").hidden=!host||!terminal(s);$("deal").disabled=!connected||processing;$("retry").hidden=!host||!hostFault;$("retry").disabled=!connected||processing;
+ if(hostFault&&host)msg(hostFault);
+ $("ledgerCount").hidden=!s.ledger.length;$("ledgerCount").textContent=String(s.ledger.length);
+ renderSeats(s,h,m);renderTrick(s);renderPreparation(s,h,active);renderHand(s,h,active);
+ if(a)animateCollect(a,s,m);
+ if(!$("ledgerOverlay").hidden)renderLedger(s);
+ if(s.phase==="done"&&scoreSeen!==s.number){scoreSeen=s.number;showScore()}
+ previous=s;
 }
-function overlay(title){$("overlayTitle").textContent=title;$("overlayBody").replaceChildren();$("overlay").hidden=false;return $("overlayBody")}
-function showScore(){const s=publicState;if(!s)return;const b=overlay("Feuille de marque");if(s.result){const r=s.result;b.append(node("p","", (r.success?"Contrat réussi":"Contrat chuté")+" · Attaque "+r.points+" / 91 · "+r.bouts+" bout(s) · objectif "+r.target),node("p","","Contrat "+r.base+" · Petit au bout "+r.petit+" · Poignées "+r.handful+" · Chelem "+r.chelem))}
- const t=node("table"),head=node("tr");head.append(node("th","","Donne"),...s.roster.map(x=>node("th","",x.name)));t.append(head);
- for(const r of s.ledger){const tr=node("tr");tr.append(node("td","",String(r.number)),...r.scores.map(x=>node("td","",(x>0?"+":"")+x)));t.append(tr)}
- const total=node("tr");total.append(node("th","","Total"),...s.totals.map(x=>node("th","",(x>0?"+":"")+x)));t.append(total);b.append(t)}
-$("scoreButton").onclick=showScore;$("close").onclick=()=>$("overlay").hidden=true;
-$("lastTrick").onclick=()=>{const l=publicState?.last;if(!l)return;const b=overlay("Dernier pli · "+publicState.roster[l.winner].name),d=node("div","trick-cards");for(const x of l.cards){const a=node("div");a.append(card(x.c),node("small","",publicState.roster[x.seat].name));d.append(a)}b.append(d)};
+function scoreLine(parent,label,value,cls=""){const el=node("div",cls);el.append(node("span","",label),node("strong","",signed(value)));$(parent).append(el)}
+function showScore(){
+ const s=publicState,r=s?.result;if(!r)return;
+ $("scoreTitle").textContent=r.success?"Contrat réussi":"Contrat chuté";$("scoreTitle").className=r.success?"score-positive":"score-negative";
+ $("scoreContract").textContent=bids[s.bid]+" · "+name(s,s.taker)+(s.partner!==null?" et "+name(s,s.partner):"");
+ $("scoreAttack").textContent=fmt(r.points)+" / 91";$("scoreDefense").textContent=fmt(r.defense)+" / 91";$("scoreTarget").textContent=r.bouts+" bout(s) · objectif "+r.target+" pts · "+signed(r.gap)+" pts";
+ $("scoreDetails").replaceChildren();scoreLine("scoreDetails","Contrat : (25 + "+fmt(Math.abs(r.gap))+") × "+r.mult,r.base);if(r.petit)scoreLine("scoreDetails","Petit au bout",r.petit);
+ for(const x of r.bonuses)scoreLine("scoreDetails",handfulNames[x.level]+" · "+name(s,x.seat),(r.success?1:-1)*x.amount);
+ if(r.chelem)scoreLine("scoreDetails","Chelem",r.chelem);scoreLine("scoreDetails","Valeur du contrat, primes comprises",r.unit,"score-total");
+ $("scoreNote").textContent=r.excuseNote||"";$("scorePlayers").replaceChildren();
+ for(let i=0;i<s.n;i++){const d=node("div","score-player"),l=node("span","",name(s,i));l.append(node("small","",i===s.taker?"Preneur":i===s.partner?"Partenaire":"Défense"));d.append(l,node("strong",r.scores[i]>=0?"score-positive":"score-negative",signed(r.scores[i])));$("scorePlayers").append(d)}
+ $("scoreNew").hidden=!host;$("scoreNew").disabled=!connected||processing;$("scoreOverlay").hidden=false
+}
+function renderLedger(s){
+ $("ledgerSub").textContent=s.ledger.length+" donne(s) terminée(s) · "+s.n+" joueurs";
+ const row=(tag,values)=>{const tr=node("tr");for(const v of values)tr.append(node(tag,"",v));return tr};
+ $("ledgerHead").replaceChildren(row("th",["Donne",...s.roster.map(x=>x.name)]));
+ $("ledgerBody").replaceChildren(...s.ledger.map(x=>row("td",[String(x.number),...x.scores.map(signed)])));
+ $("ledgerFoot").replaceChildren(row("th",["Total",...s.totals.map(signed)]));$("ledgerEmpty").hidden=!!s.ledger.length
+}
+function showLedger(){if(publicState){renderLedger(publicState);$("ledgerOverlay").hidden=false}}
+$("sort").onclick=()=>{trumpFirst=!trumpFirst;$("sort").querySelector("span").textContent="Tri : "+(trumpFirst?"atouts":"couleurs");render()};
+$("deal").onclick=nextDeal;$("auctionContinue").onclick=nextDeal;$("scoreNew").onclick=()=>{if(host)nextDeal()};$("scoreClose").onclick=()=>$("scoreOverlay").hidden=true;
+$("ledgerButton").onclick=showLedger;$("scoreLedger").onclick=showLedger;$("ledgerClose").onclick=()=>$("ledgerOverlay").hidden=true;$("next").onclick=showScore;
+$("reviewClose").onclick=()=>{review=null;render()};$("annView").onclick=()=>{annRead="manual";clearTimeout(annTimer);render()};
+$("retry").onclick=()=>{hostFault="";attemptedKey=null;msg();render();schedule()};
+$("trick").onclick=()=>{if(publicState?.trick.length){expanded=!expanded;review=null;render()}};
+$("trick").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("trick").onclick()}};
+for(let i=0;i<5;i++)$("bid"+i).onclick=()=>send("bid",i);
 async function send(kind,value){
  if(!controls())return;
  const rev=publicState.rev,id=crypto.randomUUID?.()||String(Date.now())+"-"+Math.random();
@@ -180,7 +296,7 @@ async function init(){
  const inst=app.initializeApp(firebaseConfig),a=auth.getAuth(inst);await a.authStateReady();uid=(a.currentUser||(await auth.signInAnonymously(a)).user).uid;db=api.getDatabase(inst);
  room=(await api.get(roomRef())).val();if(!member(room)||room.meta.stage!=="test"){msg("Rejoins d’abord une table ouverte dans le salon.");return}
  host=room.meta.host===uid;
- api.onValue(roomRef(),snap=>{room=snap.val();if(!member(room)||room.meta.stage!=="test"){closed=true;msg("La table a été fermée. Retourne au salon.");$("gameArea").hidden=true;clearTimeout(timer);return}render()});
+ api.onValue(roomRef(),snap=>{room=snap.val();if(!member(room)||room.meta.stage!=="test"){closed=true;msg("La table a été fermée. Retourne au salon.");$("game").hidden=true;clearTimeout(timer);return}render()});
  api.onValue(api.ref(db,".info/connected"),async snap=>{connected=snap.val()===true;connection();render();if(connected&&!closed)try{const p=api.push(roomRef("presence/"+uid));await api.onDisconnect(p).remove();await api.set(p,true);presence=p}catch(e){msg("Présence : "+e.message)}if(host&&!hostState)void initializeSession();schedule()});
  api.onValue(base("session/public"),snap=>{publicState=decode(snap.val());render() },e=>msg("Lecture partie refusée : "+e.message));
  api.onValue(base("session/hands/"+uid),snap=>{priv=decode(snap.val());render()},e=>msg("Lecture main refusée : "+e.message));
