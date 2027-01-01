@@ -1,5 +1,5 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.3.0";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.0";
+import {firebaseConfig} from "./firebase-config.js?v=0.3.1";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.1";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
 let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;
@@ -53,7 +53,7 @@ function badges(s,i){
  return list;
 }
 function roleClasses(el,s,i){
- el.classList.toggle("is-turn",!terminal(s)&&s.turn===i);
+ el.classList.toggle("is-turn",!terminal(s)&&s.phase!=="collect"&&s.turn===i);
  el.classList.toggle("is-taker",s.phase!=="auction"&&s.taker===i);
  el.classList.toggle("is-opener",!terminal(s)&&s.phase!=="auction"&&s.leader===i);
  el.classList.toggle("is-partner",s.partner===i);
@@ -73,7 +73,7 @@ function renderSeats(s,h,m){
  for(let rel=1;rel<s.n;rel++){
   const i=absolute(s,rel),p=s.roster[i],el=$(ids[rel]);roleClasses(el,s,i);
   const info=node("div","seat-info"),av=node("span","avatar",p.human?Array.from(p.name)[0].toUpperCase():"IA"),nm=node("div","seat-name"),strong=node("strong","",p.name);
-  strong.append(...badges(s,i));nm.append(strong,node("small","",s.counts[i]+" cartes"));info.append(av,nm);
+  strong.append(...badges(s,i));nm.append(strong,node("small","",s.counts[i]+" cartes"));if(!terminal(s)&&s.phase!=="collect"&&s.turn===i)nm.append(node("span","current-turn-label","SON TOUR"));info.append(av,nm);
   const back=node("div","opponent-hand");for(let j=0;j<Math.min(s.counts[i],9);j++)back.append(node("i","back"));
   const pile=node("div","won-pile");pile.id="won"+rel;drawPile(pile,s,i,m);el.replaceChildren(info,back,pile);
  }
@@ -138,9 +138,17 @@ function renderHand(s,h,active){
  $("play").textContent=discard?"Valider l’écart ("+selection.size+"/"+h.discard.count+")":"Jouer la carte";
  $("play").onclick=()=>send(discard?"discard":"play",discard?[...selection]:[...selection][0]);
  $("next").hidden=s.phase!=="done";$("next").textContent="Résultat";
- const who=s.turn===h.seat?"À toi":name(s,s.turn);
- const instructions={auction:who+" de parler",call:who+" d’appeler",dog:who+" de prendre le chien",discard:who+" de faire l’écart",chelem:who+" d’annoncer le chelem",handful:who+" d’annoncer une poignée",play:active?(selection.size?"À toi · "+h.hand.find(c=>selection.has(c.id))?.name:"À toi de jouer"):who+" joue…",collect:name(s,s.lastWinner)+" remporte le pli",allpass:"Tous les joueurs ont passé",void:"Petit sec",done:"Donne terminée · "+signed(s.result?.scores[h.seat]||0)+" pts"};
- $("hint").textContent=pending?"Envoi…":review?"Dernier pli · la partie continue":instructions[s.phase]||"";
+ const own=s.turn===h.seat,who=name(s,s.turn);
+ const acts={auction:["À VOUS DE PARLER",who+" doit parler"],call:["CHOISISSEZ LE ROI",who+" choisit le roi"],dog:["PRENEZ LE CHIEN",who+" prend le chien"],discard:["FAITES VOTRE ÉCART",who+" fait son écart"],chelem:["ANNONCEZ LE CHELEM",who+" annonce"],handful:["ANNONCEZ LA POIGNÉE",who+" annonce"],play:["À VOUS DE JOUER",who+" doit jouer"]};
+ const turnPhase=!!acts[s.phase],mine=active&&turnPhase;
+ $("game").classList.toggle("your-turn",mine);$("game").classList.toggle("your-play",mine&&s.phase==="play");
+ $("game").classList.toggle("waiting-turn",turnPhase&&!mine);
+ const turnText=!connected?"Connexion interrompue…":(!host&&!present(room?.meta?.host))?"Hôte déconnecté · en pause":pending?"Coup envoyé…":turnPhase?(own?(active?acts[s.phase][0]:"À vous · en attente"):acts[s.phase][1]):s.phase==="collect"?name(s,s.lastWinner)+" remporte le pli":s.phase==="done"?"Donne terminée · "+signed(s.result?.scores[h.seat]||0)+" pts":s.phase==="void"?"Petit sec":"Tous les joueurs ont passé";
+ const status=review&&!mine?"Dernier pli · la partie continue":turnText;
+ if($("hint").textContent!==status)$("hint").textContent=status;
+ if(mine&&s.phase==="play"&&selection.size){
+  const selected=h.hand.find(c=>selection.has(c.id));if(selected)$("play").title="Jouer "+selected.name;
+ }else $("play").title="";
  $("contractInfo").hidden=!s.bid||s.phase==="auction";$("contractInfo").textContent=bids[s.bid]+" · "+name(s,s.taker)+(s.called?" · "+s.called.name:"")+(s.chelem?" · Chelem":"");
 }
 function animateCollect(a,s,m){

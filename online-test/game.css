@@ -34,3 +34,136 @@
  .online-game .online-meta{gap:4px}
 }
 @media(orientation:landscape) and (max-height:320px) and (max-width:1100px){.online-game .online-meta #subtitle{display:none!important}}
+
+/* V0.3.1 — confort de lecture et tour explicite, sans changer les règles. */
+.online-game .hand-top{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);
+ gap:8px;align-items:center;padding:4px 12px;min-height:48px;height:auto
+}
+.online-game .hand-info{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.online-game .hand-top .action{justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.online-game .hand-top #hint{display:block;min-width:0;text-align:center;border-radius:8px;padding:8px 10px;
+ background:#102f26;border:1px solid #8a9c8b;color:#f5f4e9;font-size:clamp(15px,2vw,22px);font-weight:750;
+ line-height:1.15;white-space:normal;overflow:visible;text-overflow:clip}
+.online-game .your-turn .hand-top #hint{background:#e8c989;color:#192f26;border:2px solid #fff2ca;box-shadow:0 0 0 2px #64491f}
+.online-game .seat .current-turn-label{font-size:10px;font-weight:800;letter-spacing:.02em;display:block;color:#193328;background:#f8eed5;padding:2px 4px;border-radius:3px}
+.online-game .seat.is-turn .seat-info,.online-game .player-status.is-turn{
+ outline:3px solid #fff2ca;outline-offset:3px;box-shadow:0 0 0 6px #806037; border-radius:8px
+}
+.online-game .seat-name strong{font-size:16px}
+.online-game .seat-name small{font-size:13px}
+.online-game .your-turn #play:not(:disabled){background:#e8c989;color:#193328;outline:2px solid #fff2ca;outline-offset:1px}
+.online-game .game:not(.your-turn) #play{display:none}
+.online-game .your-play .hand .card[aria-disabled="false"]:not(.selected){transform:translateY(-5px);box-shadow:0 1px 5px #0006}
+.online-game .hand .card.unplayable{filter:brightness(.72)}
+.online-game .bid-actions button{font-size:16px;min-height:44px}
+.online-game .auction-status,.online-game .prep-panel strong{font-size:18px}
+.online-game .dog-button{font-size:13px}
+.online-game .score-sheet{font-size:15px}
+@media(min-width:601px) and (min-height:521px){
+ .online-game .game{max-width:none}
+ .online-game .hand,.online-game .five .hand{--cw:min(116px,calc((100vw - 120px)/7.4));--ch:calc(var(--cw)*1.6);--step:calc(var(--cw)*.72);
+ display:grid;grid-template-columns:repeat(8,var(--step)) var(--cw);grid-auto-rows:auto;
+ gap:8px 0;justify-content:center;justify-items:start;min-height:0;height:auto;padding:12px 0 7px;overflow:visible}
+ .online-game .five .hand{grid-template-columns:repeat(7,var(--step)) var(--cw)}
+ .online-game .hand .card+.card{margin-left:0}
+ .online-game .making-discard .hand{--cw:min(96px,calc((100vw - 100px)/9.2));grid-template-columns:repeat(11,var(--step)) var(--cw)}
+ .online-game .making-discard.five .hand{grid-template-columns:repeat(8,var(--step)) var(--cw)}
+ .online-game .trick,.online-game .five .trick{--tw:clamp(76px,10vw,112px);--th:calc(var(--tw)*1.58)}
+ .online-game .hand-top #hint{font-size:21px}
+}
+@media(max-width:600px) and (orientation:portrait){
+ .online-game .hand-top{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:4px 4px 4px 34px}
+ .online-game .hand-info{grid-column:1/-1}
+ .online-game .hand-top #hint{font-size:16px;padding:7px 5px}
+ .online-game .seat-name strong{font-size:13px}
+ .online-game .seat-name small{font-size:11px}
+ .online-game .bid-actions button{min-height:38px;font-size:13px}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+ .online-game header{min-height:30px;padding:1px 5px}
+ .online-game .brand .tarot-logo{width:24px;height:24px}
+ .online-game .brand h1{font-size:18px}
+ .online-game .tools{gap:4px}
+ .online-game .tools button,.online-game .tools a{min-height:29px;font-size:12px;padding:3px 7px}
+ .online-game main{padding:1px 3px 0}
+ .online-game .game{border-width:3px;grid-template-rows:minmax(0,1fr) auto}
+ .online-game .hand-panel{padding:0 2px}
+ .online-game .hand-top{grid-template-columns:minmax(80px,1fr) minmax(0,2fr) minmax(80px,1fr);gap:4px;min-height:35px;height:auto;padding:1px 4px 2px}
+ .online-game .hand-top #hint{font-size:clamp(15px,5.6dvh,20px);padding:4px 5px;border-radius:6px;min-height:30px;white-space:normal}
+ .online-game .hand-info{gap:1px}
+ .online-game .landscape-count,.online-game .contract-info{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
+ .online-game .action button{font-size:12px;min-height:32px;padding:4px 7px}
+ .online-game .hand,.online-game .five .hand{
+  --cw:min(calc((100vw - 68px)/7),clamp(66px,28dvh,113px));--ch:calc(var(--cw)*1.58);
+  --step:calc(var(--cw)*.75);--row-step:calc(var(--ch)*.45);
+  grid-template-columns:repeat(8,var(--step)) var(--cw);grid-auto-rows:var(--row-step);
+  height:calc(var(--ch)*.88 + 6px)!important;padding:6px 0 0;overflow:hidden;
+ }
+ .online-game .five .hand{grid-template-columns:repeat(7,var(--step)) var(--cw);--cw:min(calc((100vw - 68px)/6.25),clamp(66px,28dvh,113px))}
+ .online-game .making-discard .hand{--cw:min(calc((100vw - 48px)/9.25),clamp(53px,26dvh,105px));grid-template-columns:repeat(11,var(--step)) var(--cw)}
+ .online-game .making-discard.five .hand{--cw:min(calc((100vw - 48px)/7),clamp(58px,27dvh,110px));grid-template-columns:repeat(8,var(--step)) var(--cw)}
+ .online-game .hand .card,.online-game .hand .card+.card{width:var(--cw);height:var(--ch)}
+ .online-game .hand .card .index{font-size:25cqw}
+ .online-game .hand .card .symbol{font-size:20cqw}
+ .online-game .your-play .hand .card[aria-disabled="false"]:not(.selected){transform:translateY(-3px)}
+ .online-game .hand .card.selected{transform:translateY(-6px)}
+ .online-game .seat .opponent-hand{display:none}
+ .online-game .seat-name strong{font-size:14px;max-width:110px}
+ .online-game .seat-name small{font-size:10px}
+ .online-game .seat .avatar{width:25px;height:25px;font-size:12px}
+ .online-game .seat .current-turn-label{font-size:9px}
+ .online-game .seat.is-turn .seat-info{outline-width:2px;outline-offset:1px;box-shadow:0 0 0 4px #806037}
+ .online-game .north,.online-game .five .north,.online-game .five .northwest{top:3px}
+ .online-game .north{left:26%}
+ .online-game .five .north{left:70%}
+ .online-game .five .northwest{left:30%}
+ .online-game .west{left:3%;top:54%}
+ .online-game .east{right:3%;top:54%}
+ .online-game .center{inset:4px 23% 2px;gap:2px}
+ .online-game .five .center{inset:21px 24% 0}
+ .online-game .trick,.online-game .five .trick{--tw:clamp(46px,calc((100dvh - 128px)*.34),91px);--th:calc(var(--tw)*1.58);--yshift:.08;height:calc(var(--th)*1.16)}
+ .online-game .five .trick{--tw:clamp(44px,calc((100dvh - 143px)*.32),85px)}
+ .online-game .trick.expanded,.online-game .five .trick.expanded{height:auto}
+ .online-game .dog{right:16%;bottom:3px}
+ .online-game .dog-button{font-size:11px}
+ .online-game .won-self{left:5px;top:44px}
+ .online-game .auction-panel{width:min(360px,100%);gap:3px;padding:5px 7px}
+ .online-game .auction-status,.online-game .prep-panel strong{font-size:15px;line-height:1.15}
+ .online-game .bid-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
+ .online-game .bid-actions button{font-size:13px;min-height:29px;padding:4px 5px;line-height:1.1}
+ .online-game .bid-actions #bid0{min-height:25px}
+ .online-game .your-turn .auction-panel:has(#bidActions:not([hidden])) .auction-status{display:none}
+ .online-game .waiting-turn #bidActions{display:none}
+ .online-game .bid-history{max-height:18px;overflow:auto;flex-wrap:nowrap;justify-content:flex-start}
+ .online-game .auction-note{font-size:11px}
+ .online-game .prep-panel{gap:3px;padding:4px 6px}
+ .online-game .prep-panel #prepNote{font-size:12px}
+ .online-game .prep-panel #prepNext{min-height:29px;font-size:12px}
+ .online-game .ann-actions button{min-height:36px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:300px) and (max-width:1100px){
+ .online-game .hand,.online-game .five .hand{--cw:min(calc((100vw - 68px)/7),clamp(58px,26dvh,76px));height:calc(var(--ch)*.76 + 5px)!important;--row-step:calc(var(--ch)*.39)}
+ .online-game .making-discard .hand{--cw:min(calc((100vw - 48px)/9.25),clamp(50px,25dvh,73px))}
+ .online-game .making-discard.five .hand{--cw:min(calc((100vw - 48px)/7),clamp(56px,25dvh,75px))}
+ .online-game .hand-top #hint{font-size:15px}
+ .online-game .bid-actions button{min-height:24px;font-size:12px;padding:2px 4px}
+ .online-game .auction-panel{padding:3px 5px;gap:2px}
+}
+/* Grands écrans : deux rangées partiellement superposées, sans imposer
+   une table qui ferait sortir la main du viewport. */
+@media(min-width:601px) and (min-height:521px){
+ .online-game .table{height:clamp(240px,41dvh,450px)}
+ .online-game .hand,.online-game .five .hand{
+  --cw:min(116px,calc((100vw - 120px)/7.4),15dvh);
+  grid-auto-rows:calc(var(--ch)*.63);height:calc(var(--ch) + 22px)
+ }
+ .online-game .hand:has(.card:nth-child(10)),.online-game .five .hand:has(.card:nth-child(9)){
+  height:calc(var(--ch)*1.63 + 22px)
+ }
+ .online-game .making-discard .hand{--cw:min(96px,calc((100vw - 100px)/9.25),14dvh);height:calc(var(--ch)*1.63 + 22px)}
+ .online-game .making-discard.five .hand{--cw:min(106px,calc((100vw - 100px)/7),14dvh)}
+ .online-game .hand:empty{height:12px}
+ .online-game .trick,.online-game .five .trick{--tw:clamp(65px,12dvh,112px)}
+ .online-game .center{inset:65px 20% 46px}
+}
