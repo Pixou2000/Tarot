@@ -51,3 +51,22 @@
 .figure-label{position:absolute;bottom:0;left:0;right:0;text-align:center;background:#fffcf0e8;color:#202020;font-size:11cqw;font-family:Georgia,serif;font-weight:700;text-transform:uppercase;line-height:1.2;padding:1px}
 .pip-grid.odd>span:last-child{grid-column:1 / -1}
 .pip-grid{font-size:23cqw}
+
+/* V0.4 — Tarot Nouveau de Grimaud (1898), reproduction des scans historiques */
+.card.historical{background:#f6f2e7;border:1px solid #d5c9ad}
+.historical-face{position:absolute;inset:0;background-image:url("tarot-grimaud-1898.webp");background-repeat:no-repeat;background-size:1000% 800%;background-position:var(--sprite-pos)}
+.card.historical .index{background:#fffaf0f2;border-radius:3px;box-shadow:0 0 2px #786c5330;top:3%;left:3%;padding:2% 2%;font-size:23cqw;min-width:24%}
+.card.historical .index.bottom{top:auto;left:auto;bottom:3%;right:3%}
+.card.historical.trump .index,.card.historical.excuse .index{font-size:25cqw}
+.card.historical.trump .index .symbol,.card.historical.excuse .index .symbol{display:none}
+.back,.dog-stack i{background-image:url("tarot-grimaud-1898.webp");background-size:1000% 800%;background-position:88.8888888889% 100%;background-repeat:no-repeat;border-color:#e4d8c0;box-shadow:0 2px 3px #0006}
+footer{flex-wrap:wrap}
+footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px}
+/* Quatre indices d'atout au lieu des deux grands numéros centraux du scan. */
+.card.historical.trump .historical-face:before,.card.historical.trump .historical-face:after{content:"";position:absolute;left:2%;right:2%;height:20%;background:#f6f2e7;border:1px solid #d5c9ad;border-radius:4px 4px 0 0}
+.card.historical.trump .historical-face:before{top:2%}
+.card.historical.trump .historical-face:after{bottom:2%;border-radius:0 0 4px 4px}
+.card.historical.trump .index{background:transparent;box-shadow:none;padding:0;min-width:0;font-size:26cqw;top:3%;left:5%}
+.card.historical.trump .index.top-right{left:auto;right:5%}
+.card.historical.trump .index.bottom{top:auto;bottom:3%;left:auto;right:5%}
+.card.historical.trump .index.bottom.bottom-left{left:5%;right:auto}

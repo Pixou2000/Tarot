@@ -8,17 +8,14 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 let hands=[],dog=[],selected=null,played=[],round=0,trumpFirst=false,busy=false,epoch=0,playerCount=4;
 function card(c,interactive=false){const el=document.createElement(interactive?"button":"div");el.className="card"+(c.red?" red":"")+(c.suit===4?" trump":c.suit===5?" excuse":"");el.setAttribute("aria-label",c.name);el.title=c.name;
 const index='<span class="index">'+c.rank+'<span class="symbol">'+c.symbol+'</span></span>';
-let art;
-if(c.suit>=4||courts[c.n]){
-  const tile=c.suit===4?4+c.n:c.suit===5?4:c.n-11;
-  const col=tile%6,row=Math.floor(tile/6);
-  const position=(col*20)+"% "+(row*25)+"%";
-  const label=c.suit===5?"Excuse":c.suit===4?"":courts[c.n][1];
-  art='<span class="illustration" style="--sprite-pos:'+position+'"><span class="artwork"></span>'+(label?'<span class="figure-label">'+label+'</span>':'')+'</span>';
-  el.classList.add("illustrated");
-}
-else art='<div class="pip-grid'+(c.n===1?' solo':c.n%2?' odd':'')+'">'+Array.from({length:c.n},()=>'<span>'+c.symbol+'</span>').join('')+'</div>';
-el.innerHTML=index+'<span class="art">'+art+'</span>'+index.replace('class="index"','class="index bottom"');
+const tile=c.suit===4?55+c.n:c.suit===5?77:c.suit*14+(c.n-1);
+const col=tile%10,row=Math.floor(tile/10);
+const position=(col*100/9)+"% "+(row*100/7)+"%";
+el.classList.add("historical");
+const corners=c.suit===4
+ ? index+index.replace('class="index"','class="index top-right"')+index.replace('class="index"','class="index bottom bottom-left"')+index.replace('class="index"','class="index bottom"')
+ : index+index.replace('class="index"','class="index bottom"');
+el.innerHTML='<span class="historical-face" style="--sprite-pos:'+position+'"></span>'+corners;
 if(interactive){el.type="button";el.dataset.id=c.id;el.setAttribute("aria-pressed",String(selected===c.id));if(selected===c.id)el.classList.add("selected");el.addEventListener("click",()=>{if(busy||played.length)return;if(selected===c.id)play();else{selected=c.id;updateSelection()}})}
 return el}
 function updateSelection(){for(const el of $("hand").children){const yes=el.dataset.id===selected;el.classList.toggle("selected",yes);el.setAttribute("aria-pressed",String(yes))}const c=hands[0].find(c=>c.id===selected);$("play").disabled=!c||busy||played.length>0;$("hint").textContent=c?c.name+" sélectionné":hands[0].length?"Sélectionnez une carte":"Donne terminée";}
