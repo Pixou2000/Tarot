@@ -109,6 +109,7 @@ function addPlay(seat,c){
   if(seat===0)renderHand();
   renderTrick();renderSeats();updateSelection();
 }
+const PACE={ai:950,showTrick:2200,collect:800,between:450};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function collectAnimation(winner,e){
   const source=$("trick"),target=$("won"+winner);
@@ -119,26 +120,26 @@ async function collectAnimation(winner,e){
   const x=a.left+a.width/2,y=a.top+a.height/2,dx=b.left+b.width/2-x,dy=b.top+b.height/2-y;
   fly.style.left=x+"px";fly.style.top=y+"px";
   document.body.append(fly);source.classList.add("collecting");
-  if(fly.animate)fly.animate([{transform:"translate(-50%,-50%) scale(1)"},{transform:"translate(-50%,-50%) translate("+dx+"px,"+dy+"px) scale(.38)"}],{duration:550,easing:"ease-in-out",fill:"forwards"});
-  await wait(570);fly.remove();
+  if(fly.animate)fly.animate([{transform:"translate(-50%,-50%) scale(1)"},{transform:"translate(-50%,-50%) translate("+dx+"px,"+dy+"px) scale(.38)"}],{duration:PACE.collect,easing:"ease-in-out",fill:"forwards"});
+  await wait(PACE.collect+20);fly.remove();
 }
 async function finishTrick(e){
   lastWinner=winnerOf(played);phase="collect";busy=true;
   renderSeats();updateSelection();
-  await wait(1150);if(epoch!==e)return false;
+  await wait(PACE.showTrick);if(epoch!==e)return false;
   await collectAnimation(lastWinner,e);if(epoch!==e)return false;
   won[lastWinner]++;round++;played=[];leader=turn=lastWinner;renderTrick();
   if(!hands.some(h=>h.length)){phase="done";busy=false;renderSeats();updateSelection();return false;}
   phase=turn===0?"human":"bots";busy=true;
   renderSeats();updateSelection();
-  await wait(200);return epoch===e;
+  await wait(PACE.between);return epoch===e;
 }
 async function advance(e){
   while(epoch===e){
     if(played.length===playerCount){if(!await finishTrick(e))return;}
     if(turn===0){busy=false;phase="human";renderSeats();updateSelection();return;}
     busy=true;phase="bots";renderSeats();updateSelection();
-    await wait(500);if(epoch!==e)return;
+    await wait(PACE.ai);if(epoch!==e)return;
     const legal=legalCards(hands[turn],played);
     if(!legal.length)return;
     const c=legal[Math.floor(Math.random()*legal.length)];
