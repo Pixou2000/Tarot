@@ -316,6 +316,7 @@ function closeScore(){$("scoreOverlay").hidden=true}
 function canHumanBid(){return !sheetOpen&&phase==="auction"&&turn===0&&!busy&&bids[0]===null}
 function canHumanPlay(){return !sheetOpen&&!reviewOpen&&turn===0&&!busy&&phase==="human"&&hands[0]?.length>0}
 function updateSelection(){
+  if(!$("updateOverlay").hidden)renderUpdateStatus();
   const allowed=new Set(humanDiscard()?hands[0].filter(discardAllowed).map(c=>c.id):canHumanPlay()?playableCards(hands[0],played).map(c=>c.id):[]);
   if(selected&&!reviewOpen&&!sheetOpen&&!allowed.has(selected))selected=null;
   for(const el of $("hand").children){
@@ -573,6 +574,7 @@ function launchCardPlay(){
  refreshPreparation();return advance(epoch);
 }
 function deal(){
+  if(epoch>0&&pendingVersion&&safeToUpdate()&&!ledgerSaveError&&applyUpdate())return;
   epoch++;lastScore=null;closeScore();closeLedger();$("difficulty").value=gameLevel;renderLedgerBadge();chelemAnnounced=false;chelemAsked=false;handfuls=[];handfulChecked=Array(playerCount).fill(false);pendingHandful=null;renderAnnouncement();
   document.querySelectorAll(".collect-fly").forEach(el=>el.remove());
   dealer=dealer===null?1:nextSeat(dealer);
@@ -625,7 +627,7 @@ async function finishTrick(e){
   collectAnimating=false;trickExpanded=false;
   lastCompleted={winner:lastWinner,cards:played.map(({c,seat})=>({c,seat})),number:round+1};
   captured.push(lastCompleted);won[lastWinner]++;round++;played=[];leader=turn=lastWinner;renderTrick();
-  if(!hands.some(h=>h.length)){phase="done";busy=false;if(playerCount===5)partnerPublic=true;lastScore=scoreDeal(captured,reserve,highestBid,taker,partner,playerCount,handfuls,chelemAnnounced);recordCompletedScore(lastScore);renderSeats();updateSelection();openScore();return false;}
+  if(!hands.some(h=>h.length)){phase="done";busy=false;if(playerCount===5)partnerPublic=true;lastScore=scoreDeal(captured,reserve,highestBid,taker,partner,playerCount,handfuls,chelemAnnounced);recordCompletedScore(lastScore);renderUpdateStatus();renderSeats();updateSelection();openScore();return false;}
   phase=turn===0?"human":"bots";busy=true;
   renderSeats();updateSelection();
   await wait(PACE.between);return epoch===e;
@@ -795,4 +797,66 @@ $("mode4").addEventListener("click",()=>setMode(4));
 $("mode5").addEventListener("click",()=>setMode(5));
 $("deal").addEventListener("click",deal);$("play").addEventListener("click",play);
 $("sort").addEventListener("click",()=>{trumpFirst=!trumpFirst;$("sort").innerHTML="⇅ <span>Tri : "+(trumpFirst?"atouts":"couleurs")+"</span>";renderHand()});
+/* The installed version is tied to index.html and its versioned assets. */
+const APP_VERSION="0.21.1";
+let pendingVersion=null,checkingUpdate=false,lastVersionCheck=0,updateMessage="",reloadingUpdate=false;
+const safeToUpdate=()=>["done","void","allpass"].includes(phase);
+function versionIsNewer(candidate,current){
+  if(typeof candidate!=="string"||!/^\d+\.\d+\.\d+$/.test(candidate))return false;
+  const a=candidate.split(".").map(Number),b=current.split(".").map(Number);
+  for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}
+  return false;
+}
+function renderUpdateStatus(){
+ const button=$("versionButton");
+ button.classList.toggle("update-available",!!pendingVersion);
+ button.classList.toggle("checking-update",checkingUpdate);
+ button.setAttribute("aria-label","Version "+APP_VERSION+(pendingVersion?" — mise à jour disponible":" — vérifier les mises à jour"));
+ $("updateCheck").disabled=checkingUpdate;
+ $("updateApply").hidden=!pendingVersion;
+ $("updateApply").disabled=checkingUpdate||reloadingUpdate||!safeToUpdate()||ledgerSaveError;
+ $("updateStatus").textContent=checkingUpdate?"Vérification de la version disponible…":pendingVersion?
+  "V"+pendingVersion+" disponible. "+(ledgerSaveError?"Enregistrement des scores indisponible : mise à jour automatique suspendue.":safeToUpdate()?"La mise à jour peut être installée maintenant.":"Elle sera installée automatiquement quand tu lanceras une nouvelle donne après celle-ci."):updateMessage;
+}
+async function checkForUpdate(){
+ if(checkingUpdate||reloadingUpdate)return;
+ checkingUpdate=true;lastVersionCheck=Date.now();renderUpdateStatus();
+ try{
+  const url=new URL("version.json",location.href);url.searchParams.set("_",String(Date.now()));
+  const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error("version indisponible");
+  const remote=await response.json();
+  if(!remote||typeof remote.version!=="string"||!/^\d+\.\d+\.\d+$/.test(remote.version))throw Error("version illisible");
+  if(versionIsNewer(remote.version,APP_VERSION)){
+   // Avoid reloading while a GitHub Pages deployment is still propagating.
+   const page=new URL("index.html",location.href);page.searchParams.set("_",String(Date.now()));
+   const html=await fetch(page,{cache:"no-store",signal:AbortSignal.timeout(10000)});
+   if(!html.ok)throw Error("publication en cours");
+   const doc=new DOMParser().parseFromString(await html.text(),"text/html");
+   if(doc.querySelector('meta[name="tarot-version"]')?.content!==remote.version)throw Error("publication en cours");
+   pendingVersion=remote.version;
+  }else{pendingVersion=null;updateMessage="Ton jeu est à jour."}
+ }catch(e){updateMessage="Vérification impossible pour le moment. Le jeu reste utilisable."}
+ finally{checkingUpdate=false;renderUpdateStatus()}
+}
+function applyUpdate(){
+ if(!pendingVersion||reloadingUpdate||!safeToUpdate()||ledgerSaveError)return;
+ reloadingUpdate=true;saveLedger();
+ if(ledgerSaveError){reloadingUpdate=false;renderUpdateStatus();return}
+ const url=new URL(location.href);
+ url.searchParams.set("v",pendingVersion);url.searchParams.set("_update",String(Date.now()));
+ location.replace(url.href);return true;
+}
+function initializeUpdates(){
+ $("versionButton").addEventListener("click",()=>{$("updateOverlay").hidden=false;renderUpdateStatus();checkForUpdate()});
+ $("updateClose").addEventListener("click",()=>{$("updateOverlay").hidden=true;$("versionButton").focus()});
+ $("updateCheck").addEventListener("click",checkForUpdate);
+ $("updateApply").addEventListener("click",applyUpdate);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastVersionCheck>30000)checkForUpdate()});
+ window.addEventListener("online",checkForUpdate);
+ setInterval(()=>{if(!document.hidden)checkForUpdate()},300000);
+ checkForUpdate();
+}
+initializeUpdates();
 deal();
+

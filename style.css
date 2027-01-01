@@ -712,3 +712,26 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
  .game-settings{gap:4px;flex-wrap:nowrap}
  #difficulty{height:25px;font-size:11px;max-width:110px}
 }
+
+/* Numéro de version visible sur tous les formats, y compris iPhone paysage. */
+.brand-title{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.brand .game-version{display:inline!important;color:#b5c8bb;font:600 10px system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
+@media(orientation:landscape) and (max-height:520px){.brand .game-version{display:inline!important;font-size:9px}}
+@media(max-width:600px) and (orientation:portrait){.brand .game-version{font-size:9px}}
+
+.brand .tarot-logo{display:block;flex:none;width:44px;height:44px;object-fit:contain;border-radius:10px}
+@media(max-width:600px) and (orientation:portrait){.brand .tarot-logo{width:30px;height:30px;border-radius:7px}}
+@media(max-width:390px) and (orientation:portrait){.brand .tarot-logo{width:24px;height:24px}}
+@media(orientation:landscape) and (max-height:520px){.brand .tarot-logo{width:29px;height:29px;border-radius:6px}}
+
+/* The version itself is the update control, leaving the play area unchanged. */
+.brand .game-version{background:transparent;border:0;padding:4px 2px;min-height:24px;cursor:pointer}
+.brand .game-version .update-indicator{display:inline!important;font:inherit;color:inherit}
+.brand .game-version.update-available{color:#ffb1a7;font-weight:800;text-decoration:underline}
+.brand .game-version.checking-update .update-indicator{display:inline-block!important;animation:version-spin 1.2s linear infinite}
+@keyframes version-spin{to{transform:rotate(360deg)}}
+.update-overlay{z-index:140}
+.update-sheet{width:min(440px,100%);gap:12px}
+.update-sheet p{margin:0;color:#d4e4d8;font-size:14px;line-height:1.45}
+.update-sheet .score-heading p{margin-top:4px;font-size:12px}
+@media(max-width:390px) and (orientation:portrait){.brand-title{gap:3px}.brand .game-version{font-size:9px}.brand .tarot-logo{margin-right:3px}}
