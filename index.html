@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.18"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.20"></head>
 <body>
-<header><div class="brand"><div class="brand-icon">♠</div><div><h1>Tarot</h1><div class="table-mode" role="group" aria-label="Nombre de joueurs"><button id="mode4" type="button" aria-pressed="true">4 joueurs</button><button id="mode5" type="button" aria-pressed="false">5 joueurs</button></div></div></div><div class="tools"><button id="sort" class="secondary" title="Changer le tri">⇅ <span>Tri : couleurs</span></button><button id="deal" class="primary">Nouvelle donne</button></div></header>
+<header><div class="brand"><div class="brand-icon">♠</div><div><h1>Tarot</h1><div class="table-mode" role="group" aria-label="Nombre de joueurs"><button id="mode4" type="button" aria-pressed="true">4 joueurs</button><button id="mode5" type="button" aria-pressed="false">5 joueurs</button></div></div></div><div class="tools"><button id="sort" class="secondary" title="Changer le tri">⇅ <span>Tri : couleurs</span></button><button id="ledgerButton" class="secondary" title="Feuille de marque" aria-label="Feuille de marque">Scores <span id="ledgerCount" hidden></span></button><button id="deal" class="primary">Nouvelle donne</button></div></header>
 <main>
 <section id="game" class="game" aria-label="Table de tarot">
 <div id="table" class="table"><div class="felt-line"></div>
@@ -40,6 +40,11 @@
 </div>
 </section>
 </main>
+<div id="annOverlay" class="score-overlay" role="dialog" aria-modal="true" aria-labelledby="annTitle" hidden>
+ <div class="score-sheet ann-sheet">
+  <h2 id="annTitle"></h2><div id="annNote"></div><div id="annCards" class="ann-cards"></div><div id="annActions" class="ann-actions"></div>
+ </div>
+</div>
 <div id="scoreOverlay" class="score-overlay" role="dialog" aria-modal="true" aria-labelledby="scoreTitle" hidden>
   <div class="score-sheet">
     <div class="score-heading"><div><h2 id="scoreTitle">Résultat</h2><div id="scoreContract"></div></div><button id="scoreClose" class="secondary" type="button" aria-label="Retour à la table">✕</button></div>
@@ -48,8 +53,18 @@
     <div id="scoreDetails" class="score-details"></div>
     <div id="scoreNote" class="score-note"></div>
     <h3>Scores individuels</h3><div id="scorePlayers" class="score-players"></div>
-    <button id="scoreNew" class="primary" type="button">Nouvelle donne</button>
+    <div class="score-actions"><button id="scoreLedger" class="secondary" type="button">Feuille de marque</button><button id="scoreNew" class="primary" type="button">Nouvelle donne</button></div>
   </div>
 </div>
-<footer><span>V0.18 · Décompte des points</span><span>Enchères, chien, écart et scores</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
-<script src="app.js?v=0.18"></script></body></html>
+<div id="ledgerOverlay" class="score-overlay ledger-overlay" role="dialog" aria-modal="true" aria-labelledby="ledgerTitle" hidden>
+ <div class="score-sheet ledger-sheet">
+  <div class="score-heading"><div><h2 id="ledgerTitle">Feuille de marque</h2><div id="ledgerSub"></div></div><button id="ledgerClose" class="secondary" type="button" aria-label="Fermer">✕</button></div>
+  <div id="ledgerScroll" class="ledger-scroll"><table class="ledger-table"><thead id="ledgerHead"></thead><tbody id="ledgerBody"></tbody><tfoot id="ledgerFoot"></tfoot></table></div>
+  <p id="ledgerEmpty" class="ledger-empty">Les résultats apparaîtront à la fin de la première donne.</p>
+  <p id="ledgerWarning" class="score-note" hidden>Les résultats sont conservés pendant cette session, mais l'enregistrement sur cet appareil a échoué.</p>
+  <button id="ledgerReset" class="secondary" type="button">Nouvelle partie · remettre les scores à zéro</button>
+  <div id="ledgerConfirm" hidden><p>Effacer la feuille actuelle et redistribuer ?</p><div class="score-actions"><button id="ledgerCancel" class="secondary" type="button">Annuler</button><button id="ledgerYes" class="primary" type="button">Remettre à zéro</button></div></div>
+ </div>
+</div>
+<footer><span>V0.20 · Feuille de marque</span><span>Enchères, chien, écart, annonces et scores</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
+<script src="app.js?v=0.20"></script></body></html>
