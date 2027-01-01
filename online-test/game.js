@@ -1,8 +1,8 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.2";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.2";
+import {firebaseConfig} from "./firebase-config.js?v=0.2.1";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.2.1";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
-let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false;
+let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;
 const base=path=>api.ref(db,"games/"+code+(path?"/"+path:"")),roomRef=path=>api.ref(db,"rooms/"+code+(path?"/"+path:""));
 const decode=x=>typeof x==="string"?JSON.parse(x):null;
 const terminal=s=>["done","allpass","void"].includes(s?.phase);
@@ -26,7 +26,7 @@ function controls(){
 }
 const position=(i,n)=>n===4?[[50,86],[86,50],[50,14],[14,50]][i]:[[50,86],[86,57],[74,15],[26,15],[14,57]][i];
 function render(){
- connection();if(closed)return;if(!publicState||!priv){if(!closed)msg("En attente de l’hôte et de la distribution…");return}
+ connection();if(closed)return;if(!publicState||!priv){if(!closed&&!hostFault)msg("En attente de l’hôte et de la distribution…");return}
  if(publicState.rev!==priv.rev)return;
  const s=publicState,h=priv,me=h.seat;
  if(shownRev!==s.rev){shownRev=s.rev;selection.clear();pending=null;msg()}
@@ -60,6 +60,7 @@ function render(){
  if(s.phase==="discard"&&h.discard&&s.turn===me)button("Valider l’écart ("+selection.size+"/"+h.discard.count+")",()=>send("discard",[...selection]),true,!active||selection.size!==h.discard.count);
  if(s.phase==="play"&&s.turn===me)button("Jouer la carte",()=>send("play",[...selection][0]),true,!active||selection.size!==1);
  if(terminal(s)&&host)button("Nouvelle donne",()=>nextDeal(),true,!connected||processing);
+ if(host&&hostFault){msg(hostFault);button("Relancer la synchronisation",()=>{hostFault="";attemptedKey=null;msg();render();schedule()},false,!connected||processing)}
  if(s.phase==="done")button("Voir le résultat",showScore,false);
  for(const c of [...h.hand].sort((a,b)=>a.suit-b.suit||a.n-b.n)){
   const discard=s.phase==="discard"&&h.discard&&active,possible=discard?(h.discard.normal.includes(c.id)||(h.discard.normal.length<h.discard.count&&h.discard.normal.every(id=>selection.has(id))&&h.discard.trump.includes(c.id))):s.phase==="play"&&active&&h.legal.includes(c.id);
@@ -74,23 +75,87 @@ function showScore(){const s=publicState;if(!s)return;const b=overlay("Feuille d
 $("scoreButton").onclick=showScore;$("close").onclick=()=>$("overlay").hidden=true;
 $("lastTrick").onclick=()=>{const l=publicState?.last;if(!l)return;const b=overlay("Dernier pli · "+publicState.roster[l.winner].name),d=node("div","trick-cards");for(const x of l.cards){const a=node("div");a.append(card(x.c),node("small","",publicState.roster[x.seat].name));d.append(a)}b.append(d)};
 async function send(kind,value){
- if(!controls())return;const rev=publicState.rev;pending=rev;render();
- try{await api.set(base("requests/"+uid),JSON.stringify({rev,kind,value}));setTimeout(()=>{if(pending===rev){pending=null;msg("Action non confirmée. Réessaie si la connexion est disponible.");render()}},6000)}
- catch(e){pending=null;msg("Action refusée : "+e.message);render()}
+ if(!controls())return;
+ const rev=publicState.rev,id=crypto.randomUUID?.()||String(Date.now())+"-"+Math.random();
+ const request={rev,kind,value,id};pending=request;render();
+ setTimeout(()=>{if(pending?.id===id){pending=null;msg("Action non confirmée. Réessaie si la connexion est disponible.");render()}},8000);
+ try{await api.set(base("requests/"+uid),JSON.stringify(request))}
+ catch(e){if(pending?.id===id)pending=null;msg("Action refusée : "+e.message);render()}
+}
+function absorb(s){
+ if(s&&(!hostState||s.rev>=hostState.rev)){
+  if(s.rev!==hostState?.rev){hostFault="";attemptedKey=null}
+  hostState=s;
+ }
+}
+function fault(text){
+ hostFault=text;msg(text);render();
 }
 async function commit(expected,mutate){
- if(processing||!connected||closed)return;processing=true;
- try{const result=await api.runTransaction(base("session"),current=>{const s=decode(current?.hostState);if(!s||s.rev!==expected)return;try{return bundle(mutate(s))}catch(e){console.warn("Action invalide",e);return}},{applyLocally:false});const latest=decode(result.snapshot.val()?.hostState);if(latest&&(!hostState||latest.rev>=hostState.rev))hostState=latest}
- catch(e){msg("Synchronisation hôte : "+e.message)}
- finally{processing=false;schedule()}
+ if(processing||!connected||closed||!sessionReady)return;
+ processing=true;
+ try{
+  // A full-session listener supplies the complete transaction cache.
+  // Compute a single proposed revision, then compare-and-swap it.
+  const source=hostState;
+  if(!source||source.rev!==expected)return;
+  const proposal=bundle(mutate(source));
+  const result=await api.runTransaction(base("session"),current=>{
+   const s=decode(current?.hostState);
+   if(!s||s.rev!==expected)return;
+   return proposal;
+  },{applyLocally:false});
+  const latest=decode(result.snapshot.val()?.hostState);
+  absorb(latest);
+  if(!result.committed&&(!latest||latest.rev===expected)){
+   fault("Action non confirmée par Firebase. Relance la synchronisation ou réessaie l’action.");
+  }
+ }catch(e){fault("Synchronisation hôte : "+e.message)}
+ finally{processing=false;render();schedule()}
 }
-function nextDeal(){const s=hostState;if(!host||!terminal(s))return;void commit(s.rev,old=>newDeal(old.roster,old.level,old))}
+function nextDeal(){
+ const s=hostState;if(!host||!terminal(s)||processing)return;
+ hostFault="";msg();
+ void commit(s.rev,old=>newDeal(old.roster,old.level,old));
+}
 function schedule(){
- if(timer){clearTimeout(timer);timer=null}
- const s=hostState;if(!host||!s||processing||!connected||closed||terminal(s))return;
- const auto=s.phase==="collect"||!s.roster[s.turn].uid;
- if(auto){timer=setTimeout(()=>{const a=botAction(s);if(a)void commit(s.rev,current=>apply(current,s.phase==="collect"?-1:s.turn,a))},s.phase==="collect"?1800:800);return}
- const request=requests[s.roster[s.turn].uid];let a;try{a=decode(request)}catch{return}if(a?.rev===s.rev){try{apply(s,s.turn,a)}catch{return}void commit(s.rev,current=>apply(current,s.turn,a))}
+ // Never start a transaction synchronously from a Firebase listener or finally.
+ // One attempt per request ID/revision; a failed write cannot spin.
+ if(timer!==null){clearTimeout(timer);timer=null}
+ const s=hostState;
+ if(!host||!sessionReady||!s||processing||initializing||!connected||closed||terminal(s))return;
+ const automatic=s.phase==="collect"||!s.roster[s.turn].uid;
+ let a,key;
+ if(automatic){key="auto:"+s.rev;if(hostFault)return}
+ else{
+  const request=requests[s.roster[s.turn].uid];
+  try{a=decode(request)}catch{return}
+  if(a?.rev!==s.rev)return;
+  key="human:"+s.rev+":"+(a.id||request);
+  try{apply(s,s.turn,a)}catch{return}
+ }
+ if(key===attemptedKey)return;
+ timer=setTimeout(()=>{
+  timer=null;
+  if(processing||closed||!connected||hostState?.rev!==s.rev||attemptedKey===key)return;
+  attemptedKey=key;hostFault="";
+  try{
+   if(automatic)a=botAction(s);
+   if(!a)return;
+   void commit(s.rev,current=>apply(current,s.phase==="collect"?-1:s.turn,a))
+  }catch(e){fault("Action impossible : "+e.message)}
+ },automatic?(s.phase==="collect"?1800:800):30)
+}
+async function initializeSession(){
+ if(initializing||!sessionReady||hostState||!connected||closed)return;
+ initializing=true;
+ try{
+  const first=newDeal(roster(),room.meta.level),proposal=bundle(first);
+  const result=await api.runTransaction(base("session"),current=>current?.hostState?undefined:proposal,{applyLocally:false});
+  absorb(decode(result.snapshot.val()?.hostState));
+  if(!hostState)fault("La distribution n’a pas été confirmée. Retourne au salon et réessaie.")
+ }catch(e){fault("Distribution refusée : "+e.message)}
+ finally{initializing=false;schedule()}
 }
 async function init(){
  if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code)){msg("Lien de table invalide.");return}
@@ -101,14 +166,17 @@ async function init(){
  room=(await api.get(roomRef())).val();if(!member(room)||room.meta.stage!=="test"){msg("Rejoins d’abord une table ouverte dans le salon.");return}
  host=room.meta.host===uid;
  api.onValue(roomRef(),snap=>{room=snap.val();if(!member(room)||room.meta.stage!=="test"){closed=true;msg("La table a été fermée. Retourne au salon.");$("gameArea").hidden=true;clearTimeout(timer);return}render()});
- api.onValue(api.ref(db,".info/connected"),async snap=>{connected=snap.val()===true;connection();render();if(connected&&!closed)try{const p=api.push(roomRef("presence/"+uid));await api.onDisconnect(p).remove();await api.set(p,true);presence=p}catch(e){msg("Présence : "+e.message)}schedule()});
+ api.onValue(api.ref(db,".info/connected"),async snap=>{connected=snap.val()===true;connection();render();if(connected&&!closed)try{const p=api.push(roomRef("presence/"+uid));await api.onDisconnect(p).remove();await api.set(p,true);presence=p}catch(e){msg("Présence : "+e.message)}if(host&&!hostState)void initializeSession();schedule()});
  api.onValue(base("session/public"),snap=>{publicState=decode(snap.val());render() },e=>msg("Lecture partie refusée : "+e.message));
  api.onValue(base("session/hands/"+uid),snap=>{priv=decode(snap.val());render()},e=>msg("Lecture main refusée : "+e.message));
  if(host){
-  api.onValue(base("session/hostState"),snap=>{hostState=decode(snap.val());schedule()});
-  api.onValue(base("requests"),snap=>{requests=snap.val()||{};schedule()});
-  const first=newDeal(roster(),room.meta.level);
-  await api.runTransaction(base("session"),current=>current?.hostState?undefined:bundle(first),{applyLocally:false});
+  api.onValue(base("session"),snap=>{
+   sessionReady=true;
+   absorb(decode(snap.val()?.hostState));
+   if(!hostState)void initializeSession();
+   schedule()
+  },e=>fault("Lecture hôte refusée : "+e.message));
+  api.onValue(base("requests"),snap=>{requests=snap.val()||{};schedule()},e=>fault("Lecture actions refusée : "+e.message));
  }
  }catch(e){console.error(e);msg("Firebase : "+e.message)}
 }

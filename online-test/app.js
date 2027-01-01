@@ -1,4 +1,4 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.2";
+import {firebaseConfig} from "./firebase-config.js?v=0.2.1";
 const $=id=>document.getElementById(id);
 const levels={debutant:"Débutant",intermediaire:"Intermédiaire",avance:"Avancé"};
 const codePattern=/^[A-HJ-NP-Z2-9]{16}$/;
