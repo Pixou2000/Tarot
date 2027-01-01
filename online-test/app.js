@@ -1,4 +1,4 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.1.1";
+import {firebaseConfig} from "./firebase-config.js?v=0.2";
 const $=id=>document.getElementById(id);
 const levels={debutant:"Débutant",intermediaire:"Intermédiaire",avance:"Avancé"};
 const codePattern=/^[A-HJ-NP-Z2-9]{16}$/;
@@ -30,11 +30,11 @@ function showRoom(){
  $("leave").textContent=host?"Fermer":"Quitter";
  $("start").hidden=!host||started;$("ready").hidden=host||started||!me;
  $("ready").textContent=me?.[1].ready?"Je ne suis plus prêt":"Je suis prêt";
- $("signal").hidden=!started||!me;$("backLobby").hidden=!host||!started;
+ $("playGame").hidden=!started||!me;$("signal").hidden=!started||!me;$("backLobby").hidden=!host||!started;
  const players=occupied(room), present=players.filter(([,s])=>isPresent(room,s.uid)).length;
  $("playerCount").textContent=players.length+" / "+meta.size+" joueurs";
- $("tableStatus").textContent=started?meta.size-players.length+" IA · test en cours":present+" connecté"+(present!==1?"s":"");
- $("roomHint").textContent=started?"Envoie un signal et vérifie que le compteur augmente sur les autres appareils.":host?"Invite au moins un ami. Les places libres seront attribuées à l’IA quand tous les joueurs seront prêts.":"Clique sur « Je suis prêt » lorsque tu es disponible.";
+ $("tableStatus").textContent=started?meta.size-players.length+" IA · table ouverte":present+" connecté"+(present!==1?"s":"");
+ $("roomHint").textContent=started?"Tous les joueurs peuvent ouvrir la donne.":host?"Invite au moins un ami. Les places libres seront attribuées à l’IA quand tous les joueurs seront prêts.":"Clique sur « Je suis prêt » lorsque tu es disponible.";
  const container=$("seats");container.replaceChildren();
  for(let i=0;i<meta.size;i++){
   const seat=room.seats?.[i],n=createNode("div","seat"+(seat?.uid===uid?" you":""));
@@ -103,7 +103,7 @@ async function join(){
  const base=api.ref(db,"rooms/"+c),r=(await api.get(base)).val();
  if(!r?.meta)throw Error("Table introuvable.");
  if(mySeat(r)){await enter(c);return}
- if(r.meta.stage!=="lobby")throw Error("Le test a déjà démarré.");
+ if(r.meta.stage!=="lobby")throw Error("La table a déjà démarré.");
  for(let i=1;i<r.meta.size;i++){
   if(r.seats?.[i])continue;
   try{
@@ -123,7 +123,8 @@ $("joinForm").addEventListener("submit",e=>{e.preventDefault();perform(join)});
 $("ready").addEventListener("click",()=>perform(async()=>{const m=mySeat(room);if(m)await api.set(at("seats/"+m[0]+"/ready"),!m[1].ready)}));
 $("signal").addEventListener("click",()=>perform(async()=>{const m=mySeat(room);if(m)await api.runTransaction(at("seats/"+m[0]+"/signal"),v=>(v||0)+1)}));
 $("start").addEventListener("click",()=>perform(async()=>{const r=(await api.get(at())).val();if(!canStart(r))throw Error("Tous les joueurs doivent être connectés et prêts.");await api.set(at("meta/stage"),"test")}));
-$("backLobby").addEventListener("click",()=>perform(()=>api.set(at("meta/stage"),"lobby")));
+$("playGame").addEventListener("click",()=>{const u=new URL("game.html",location.href);u.searchParams.set("table",code);location.href=u.href});
+$("backLobby").addEventListener("click",()=>perform(async()=>{if(!confirm("Revenir au salon et effacer la partie en cours ?"))return;await api.remove(api.ref(db,"games/"+code));await api.set(at("meta/stage"),"lobby")}));
 $("leave").addEventListener("click",()=>perform(async()=>{
  const m=mySeat(room),host=room?.meta.host===uid;
  if(host&&!confirm("Fermer la table pour tous les joueurs ?"))return;
@@ -132,6 +133,7 @@ $("leave").addEventListener("click",()=>perform(async()=>{
  try{
   const p=presenceRef,d=presenceDisconnect;
   if(p){await api.remove(p);await d?.cancel();presenceRef=presenceDisconnect=null;}
+  if(host)await api.remove(api.ref(db,"games/"+code));
   if(target)await api.remove(target);
   await detach();setUrl("");message(host?"Table fermée.":"Tu as quitté la table.");
  }catch(e){if(code)await enter(code);throw e}finally{leaving=false}
