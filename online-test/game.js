@@ -1,5 +1,5 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.2.1";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.2.1";
+import {firebaseConfig} from "./firebase-config.js?v=0.2.2";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.2.2";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
 let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;
@@ -31,13 +31,21 @@ function render(){
  const s=publicState,h=priv,me=h.seat;
  if(shownRev!==s.rev){shownRev=s.rev;selection.clear();pending=null;msg()}
  const active=controls();
+ $("gameArea").dataset.phase=s.phase;
+ $("gameArea").dataset.players=String(s.n);
+ const columns=s.phase==="discard"&&h.hand.length>(s.n===5?15:18)?(s.n===5?9:12):(s.n===5?8:9);
+ $("hand").style.setProperty("--cols",String(columns));
+ $("hand").style.setProperty("--cols-rest",String(columns-1));
+ $("hand").classList.toggle("two-rows",h.hand.length>columns);
+ $("hand").classList.toggle("choosing-card",active&&["play","discard"].includes(s.phase));
+ $("gameArea").classList.toggle("has-trick",s.trick.length>0);
  $("gameArea").hidden=false;$("subtitle").textContent="Donne "+s.number+" · "+s.n+" joueurs";
  const names=s.roster.map(x=>x.name);
  const turnName=s.turn===me?"À toi":names[s.turn];
  $("contract").textContent=s.bid?bids[s.bid]+" · "+names[s.taker]+(s.called?" · Appel "+s.called.name:"")+(s.chelem?" · Chelem annoncé":""):"Enchères";
  $("seatLayer").replaceChildren();
  for(let seat=0;seat<s.n;seat++){
-  const rel=(seat-me+s.n)%s.n,[x,y]=position(rel,s.n),p=s.roster[seat],el=node("div","seat"+(seat===me?" you":"")+(seat===s.turn&&!terminal(s)?" turn":"")+(seat===s.taker?" taker":""));el.style.left=x+"%";el.style.top=y+"%";
+  const rel=(seat-me+s.n)%s.n,[x,y]=position(rel,s.n),p=s.roster[seat],el=node("div","seat"+(seat===me?" you":"")+(seat===s.turn&&!terminal(s)?" turn":"")+(seat===s.taker?" taker":""));el.style.left=x+"%";el.style.top=y+"%";el.dataset.relative=String(rel);
   el.append(node("div","avatar",p.human?Array.from(p.name)[0].toUpperCase():"IA"),node("div","name",p.name),node("small","",s.counts[seat]+" cartes · "+s.won[seat]+" pli(s)"));
   const role=s.phase==="auction"&&s.bids[seat]!==null?bids[s.bids[seat]]:seat===s.taker?"Preneur":s.partner===seat?"Partenaire":seat===s.leader?"Entame":"";
   if(role)el.append(node("small","role",role));$("seatLayer").append(el);
@@ -62,6 +70,8 @@ function render(){
  if(terminal(s)&&host)button("Nouvelle donne",()=>nextDeal(),true,!connected||processing);
  if(host&&hostFault){msg(hostFault);button("Relancer la synchronisation",()=>{hostFault="";attemptedKey=null;msg();render();schedule()},false,!connected||processing)}
  if(s.phase==="done")button("Voir le résultat",showScore,false);
+ $("detailsButton").hidden=!(s.trick.length&&$("detailCards").childElementCount);
+ $("detailsButton").onclick=()=>{const b=overlay("Cartes annoncées"),d=node("div","detail-cards");for(const c of $("detailCards").children)d.append(c.cloneNode(true));b.append(d)};
  for(const c of [...h.hand].sort((a,b)=>a.suit-b.suit||a.n-b.n)){
   const discard=s.phase==="discard"&&h.discard&&active,possible=discard?(h.discard.normal.includes(c.id)||(h.discard.normal.length<h.discard.count&&h.discard.normal.every(id=>selection.has(id))&&h.discard.trump.includes(c.id))):s.phase==="play"&&active&&h.legal.includes(c.id);
   $("hand").append(card(c,()=>{if(!controls())return;if(discard){if(selection.has(c.id)){selection.delete(c.id);if(h.discard.normal.includes(c.id))for(const id of h.discard.trump)selection.delete(id)}else if(selection.size<h.discard.count)selection.add(c.id)}else{if(selection.has(c.id)){send("play",c.id);return}selection.clear();selection.add(c.id)}render()},selection.has(c.id),!possible&&!selection.has(c.id)));
