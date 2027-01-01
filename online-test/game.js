@@ -1,5 +1,5 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.3.1";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.1";
+import {firebaseConfig} from "./firebase-config.js?v=0.3.2";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.2";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
 let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;

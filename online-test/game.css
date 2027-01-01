@@ -167,3 +167,104 @@
  .online-game .trick,.online-game .five .trick{--tw:clamp(65px,12dvh,112px)}
  .online-game .center{inset:65px 20% 46px}
 }
+
+/* V0.3.2 — séparation stricte entre le pli, les sièges et la main.
+   Les dimensions du pli dépendent de la hauteur réelle du centre, pas du viewport. */
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+ .online-game header{min-height:30px;flex-shrink:0;gap:4px}
+ .online-game .brand{min-width:0;gap:4px}
+ .online-game .online-meta{gap:3px;min-width:0}
+ .online-game header .tools{flex:none;gap:3px}
+ .online-game header .tools button,.online-game header .tools a{min-height:29px;font-size:11px;padding:3px 6px}
+ .online-game .hand-top{
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;
+  height:35px;min-height:35px;max-height:35px;padding:1px 5px 2px;gap:4px;
+  overflow:hidden
+ }
+ .online-game .hand-top .action{flex-wrap:nowrap;gap:0;min-width:0}
+ .online-game .hand-top .action button{white-space:nowrap;min-height:30px;font-size:12px;padding:3px 8px}
+ .online-game .hand-top #hint{font-size:clamp(14px,5dvh,19px);padding:3px 5px;line-height:1.05;max-height:31px;min-height:27px;overflow:hidden}
+ .online-game .hand-info{max-height:30px;overflow:hidden}
+ .online-game .hand-panel{container-type:inline-size}
+ .online-game .hand,.online-game .five .hand{
+  --cw:min(calc((100vw - 80px)/7),clamp(58px,27dvh,108px));--ch:calc(var(--cw)*1.58);
+  --step:calc(var(--cw)*.75);--row-step:calc(var(--ch)*.43);
+  height:min(39dvh,calc(var(--ch)*.86 + 6px))!important;padding:6px 0 0
+ }
+ .online-game .five .hand{--cw:min(calc((100vw - 80px)/6.25),clamp(58px,27dvh,108px))}
+ .online-game .making-discard .hand{--cw:min(calc((100vw - 56px)/9.25),clamp(48px,25dvh,96px));--row-step:calc(var(--ch)*.43)}
+ .online-game .making-discard.five .hand{--cw:min(calc((100vw - 56px)/7),clamp(54px,26dvh,104px))}
+ @supports(width:1cqw){
+  .online-game .hand{--cw:min(calc((100cqw - 10px)/7),clamp(58px,27dvh,108px))}
+  .online-game .five .hand{--cw:min(calc((100cqw - 10px)/6.25),clamp(58px,27dvh,108px))}
+  .online-game .making-discard .hand{--cw:min(calc((100cqw - 10px)/9.25),clamp(48px,25dvh,96px))}
+  .online-game .making-discard.five .hand{--cw:min(calc((100cqw - 10px)/7),clamp(54px,26dvh,104px))}
+ }
+ .online-game .hand .card .index.top-right,.online-game .hand .card .index.bottom:not(.bottom-left){visibility:hidden!important}
+ .online-game .hand .card.historical .index{font-size:23cqw}
+ .online-game .hand .card.historical.trump .index{font-size:25cqw}
+ .online-game .seat{max-width:24%;gap:0}
+ .online-game .seat-info{gap:4px;padding:2px 4px;max-width:100%}
+ .online-game .seat .avatar{width:20px;height:20px;font-size:10px;flex:none}
+ .online-game .seat-name{min-width:0}
+ .online-game .seat-name strong{font-size:12px;max-width:100%;white-space:normal;line-height:1.05;overflow-wrap:anywhere}
+ .online-game .seat-name small{font-size:10px;line-height:1.1}
+ .online-game .seat .current-turn-label{font-size:8px;padding:1px 2px}
+ /* Les sièges du haut et des côtés ne partagent plus la même zone. */
+ .online-game .north,.online-game .five .north{left:73%;top:4px;right:auto;transform:translateX(-50%)}
+ .online-game .five .northwest{left:27%;top:4px;transform:translateX(-50%)}
+ .online-game .west{left:2%;top:auto;bottom:7px;transform:none}
+ .online-game .east{right:2%;top:auto;bottom:7px;transform:none}
+ .online-game .north .won-pile{left:calc(100% + 3px);bottom:0}
+ .online-game .northwest .won-pile{right:calc(100% + 3px);bottom:0}
+ .online-game .west .won-pile{left:calc(100% + 3px);bottom:0}
+ .online-game .east .won-pile{right:calc(100% + 3px);bottom:0}
+ .online-game .dog{right:2%;bottom:46px}
+ .online-game .dog-stack{display:none}
+ .online-game .dog-button{font-size:10px;min-height:15px}
+ .online-game .won-self{left:3px;top:39px}
+ .online-game .center,.online-game .five .center{
+  inset:3px 26% 3px;gap:0;min-width:0;min-height:0;
+  display:flex;align-items:center;justify-content:center;container-type:size;
+ }
+ .online-game .trick,.online-game .five .trick{
+  --tw:clamp(30px,calc((100dvh - 163px)*.40),84px);
+  --th:calc(var(--tw)*1.58);--yshift:.035;
+  width:calc(var(--tw)*2.5);height:calc(var(--tw)*1.82);
+  flex:none;max-width:100%;max-height:100%
+ }
+ @supports(height:1cqh){
+  .online-game .trick,.online-game .five .trick{--tw:min(90px,calc(100cqh / 1.86),calc(100cqw / 2.65))}
+ }
+ .online-game .trick .played,.online-game .five .trick .played{width:var(--tw);height:var(--th)}
+ .online-game .trick .played[data-seat="1"]{--rot:5deg}
+ .online-game .trick .played[data-seat="3"]{--rot:-5deg}
+ .online-game .five .trick .played[data-seat="4"]{--rot:-5deg}
+ .online-game .trick.expanded,.online-game .five .trick.expanded{
+  --tw:min(54px,calc((100vw - 200px)/5.5));height:auto;width:max-content;max-width:none;gap:3px;padding:3px
+ }
+ @supports(height:1cqh){
+  .online-game .trick.expanded,.online-game .five .trick.expanded{--tw:min(90px,calc((100cqh - 8px)/1.58),calc((100cqw - 20px)/5))}
+ }
+ .online-game .auction-panel,.online-game .prep-panel,.online-game .review-panel{max-height:100%;max-width:100%;overflow:auto}
+ .online-game .auction-panel{width:100%;padding:3px 5px;gap:2px}
+ .online-game .auction-note{font-size:10px}
+ .online-game .bid-actions button{min-height:25px;padding:2px 4px}
+ .online-game .prep-panel .prep-cards{flex-wrap:nowrap;gap:2px}
+ .online-game .prep-panel .prep-cards .card{width:clamp(24px,8vw,42px);height:auto;aspect-ratio:1/1.58}
+ .online-game .review-panel{padding:3px;gap:3px}
+ .online-game .review-cards .card{width:clamp(24px,8vw,48px);height:auto;aspect-ratio:1/1.58}
+ @supports(height:1cqh){
+  .online-game .prep-panel .prep-cards .card{width:min(46px,calc((100cqh - 38px)/1.58),calc((100cqw - 16px)/6));min-width:13px}
+  .online-game .review-cards .card{width:min(60px,calc((100cqh - 32px)/1.58),calc((100cqw - 18px)/5));min-width:18px}
+ }
+}
+@media(orientation:landscape) and (max-height:300px) and (max-width:1100px){
+ .online-game .hand-top #hint{font-size:15px}
+ .online-game .hand,.online-game .five .hand{--row-step:calc(var(--ch)*.40);height:min(37dvh,calc(var(--ch)*.80 + 6px))!important}
+}
+@media(orientation:landscape) and (max-width:710px) and (max-height:520px){
+ .online-game .online-meta #subtitle{display:none!important}
+ .online-game .connection.online #status{font-size:0!important}
+ .online-game header .tools{gap:2px}
+}
