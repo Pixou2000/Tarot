@@ -314,3 +314,25 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
   }
   .hand-panel{padding-bottom:0}
 }
+
+/* V0.11 — main en éventail sur téléphone en paysage.
+   Deux tiers de largeur visibles, une demi-hauteur par rangée. */
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .hand{
+    --cw:min(calc((100vw - 120px)/6.36),clamp(48px,20dvh,88px));
+    --step:calc(var(--cw) * .67);
+    grid-template-columns:repeat(8,var(--step)) var(--cw);
+    column-gap:0;
+    justify-items:start;
+  }
+  .five .hand{
+    --cw:min(calc((100vw - 120px)/5.69),clamp(48px,20dvh,88px));
+    --step:calc(var(--cw) * .67);
+    grid-template-columns:repeat(7,var(--step)) var(--cw);
+  }
+  .hand .card,.hand .card+.card{
+    width:var(--cw);height:var(--ch);
+    margin-left:0;max-width:none;
+    isolation:isolate;
+  }
+}
