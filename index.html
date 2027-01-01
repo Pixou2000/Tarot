@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.17"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.18"></head>
 <body>
 <header><div class="brand"><div class="brand-icon">♠</div><div><h1>Tarot</h1><div class="table-mode" role="group" aria-label="Nombre de joueurs"><button id="mode4" type="button" aria-pressed="true">4 joueurs</button><button id="mode5" type="button" aria-pressed="false">5 joueurs</button></div></div></div><div class="tools"><button id="sort" class="secondary" title="Changer le tri">⇅ <span>Tri : couleurs</span></button><button id="deal" class="primary">Nouvelle donne</button></div></header>
 <main>
@@ -39,5 +39,17 @@
 <div id="hand" class="hand" aria-label="Votre main"></div>
 </div>
 </section>
-</main><footer><span>V0.17 · Chien et écart</span><span>Enchères, chien et jeu de la carte · scores à venir</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
-<script src="app.js?v=0.17"></script></body></html>
+</main>
+<div id="scoreOverlay" class="score-overlay" role="dialog" aria-modal="true" aria-labelledby="scoreTitle" hidden>
+  <div class="score-sheet">
+    <div class="score-heading"><div><h2 id="scoreTitle">Résultat</h2><div id="scoreContract"></div></div><button id="scoreClose" class="secondary" type="button" aria-label="Retour à la table">✕</button></div>
+    <div class="score-camps"><div><span>Attaque</span><strong id="scoreAttack"></strong></div><div><span>Défense</span><strong id="scoreDefense"></strong></div></div>
+    <div id="scoreTarget" class="score-target"></div>
+    <div id="scoreDetails" class="score-details"></div>
+    <div id="scoreNote" class="score-note"></div>
+    <h3>Scores individuels</h3><div id="scorePlayers" class="score-players"></div>
+    <button id="scoreNew" class="primary" type="button">Nouvelle donne</button>
+  </div>
+</div>
+<footer><span>V0.18 · Décompte des points</span><span>Enchères, chien, écart et scores</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
+<script src="app.js?v=0.18"></script></body></html>

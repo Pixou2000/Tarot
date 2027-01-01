@@ -9,6 +9,8 @@ let hands=[],dog=[],selected=null,played=[],round=0,trumpFirst=false,busy=false,
 const BIDS=["Passe","Petite","Garde","Garde sans","Garde contre"];
 let dealer=null,firstLead=0,highestBid=0,taker=null,bids=[],bidCount=0,petitSecSeat=null;
 let called=null,partner=null,partnerPublic=false,reserve=null,discardIds=new Set(),captured=[],shownTrumps=[];
+let lastScore=null;
+const isOpener=seat=>!["void","allpass","done"].includes(phase)&&seat===leader;
 const dogSize=()=>playerCount===5?3:6;
 const ordinary=c=>c.suit<4&&c.n!==14;
 const discardableTrump=c=>c.suit===4&&c.n!==1&&c.n!==21;
@@ -89,6 +91,64 @@ function winnerOf(trick){
   const candidates=trumps.length?trumps:trick.filter(x=>x.c.suit===asked);
   return candidates.reduce((a,b)=>a.c.n>b.c.n?a:b).seat;
 }
+const BOUT_IDS=new Set(["T1","T21","E"]);
+function cardHalfPoints(c){return BOUT_IDS.has(c.id)||c.suit<4&&c.n===14?9:c.suit<4&&c.n===13?7:c.suit<4&&c.n===12?5:c.suit<4&&c.n===11?3:1}
+function scoreDeal(tricks,res,bid,attacker,ally,n){
+  const attack=seat=>seat===attacker||seat===ally;
+  let attackHalf=0,bouts=0,excuseNote="",excuseFinalSweep=false;
+  const add=(c,side)=>{if(side){attackHalf+=cardHalfPoints(c);if(BOUT_IDS.has(c.id))bouts++}};
+  for(const c of res.cards)add(c,res.attack);
+  tricks.forEach((tr,i)=>{
+    const winningSide=attack(tr.winner);
+    for(const {c,seat} of tr.cards){
+      if(c.id!=="E"){add(c,winningSide);continue}
+      const originalSide=attack(seat),last=i===tricks.length-1;
+      if(last){
+        // A final Excuse belongs to the opposite camp, except when its camp sweeps all tricks.
+        const sweep=winningSide===originalSide&&tricks.every(t=>attack(t.winner)===originalSide);
+        add(c,sweep?originalSide:!originalSide);
+        excuseFinalSweep=sweep;
+        excuseNote=sweep?"Excuse au dernier pli · chelem":"Excuse au dernier pli · change de camp";
+      }else{
+        add(c,originalSide);
+        if(originalSide!==winningSide){
+          attackHalf+=originalSide?-1:1;
+          excuseNote="Excuse récupérée · compensation de 0,5 point";
+        }
+      }
+    }
+  });
+  const raw=attackHalf/2,target=[56,51,41,36][bouts],success=raw>=target;
+  const points=n===5?(success?Math.ceil(raw):Math.floor(raw)):raw;
+  const gap=points-target,mult=[0,1,2,4,6][bid];
+  const base=(success?1:-1)*(25+Math.abs(gap))*mult;
+  const last=tricks.at(-1),penultimate=tricks.at(-2);
+  let petitTrick=last?.cards.some(x=>x.c.id==="T1")?last:null;
+  if(!petitTrick&&excuseFinalSweep&&penultimate?.cards.some(x=>x.c.id==="T1"))petitTrick=penultimate;
+  const petit=petitTrick?(attack(petitTrick.winner)?1:-1)*10*mult:0;
+  const sweepAttack=tricks.every(t=>attack(t.winner)),sweepDefense=tricks.every(t=>!attack(t.winner));
+  const chelem=sweepAttack?200:sweepDefense?-200:0;
+  const unit=base+petit+chelem;
+  const scores=Array.from({length:n},(_,i)=>i===attacker?unit*(ally===null?n-1:2):i===ally?unit:-unit);
+  return {raw,points,defense:91-points,bouts,target,success,gap,mult,base,petit,chelem,unit,scores,excuseNote};
+}
+const formatPoints=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:1});
+const signed=n=>n>0?"+"+formatPoints(n):formatPoints(n);
+function renderScore(){
+  if(!lastScore)return;
+  const r=lastScore;
+  $("scoreTitle").textContent=r.success?"Contrat réussi":"Contrat chuté";
+  $("scoreTitle").className=r.success?"score-positive":"score-negative";
+  $("scoreContract").textContent=BIDS[highestBid]+" · "+seatName(taker)+(partner!==null?" et "+seatName(partner):"");
+  $("scoreAttack").textContent=formatPoints(r.points)+" / 91";
+  $("scoreDefense").textContent=formatPoints(r.defense)+" / 91";
+  $("scoreTarget").textContent=r.bouts+" bout"+(r.bouts===1?"":"s")+" · objectif "+r.target+" pts · "+(r.gap===0?"juste fait":signed(r.gap)+" pts");
+  $("scoreDetails").innerHTML='<div><span>Contrat × '+r.mult+'</span><strong>'+signed(r.base)+'</strong></div>'+(r.petit?'<div><span>Petit au bout</span><strong>'+signed(r.petit)+'</strong></div>':'')+(r.chelem?'<div><span>Chelem</span><strong>'+signed(r.chelem)+'</strong></div>':'')+'<div class="score-total"><span>Valeur du contrat, primes comprises</span><strong>'+signed(r.unit)+'</strong></div>';
+  $("scoreNote").textContent=[r.raw!==r.points?"Avant arrondi : "+formatPoints(r.raw)+" pts. Le demi-point revient au camp gagnant.":"",r.excuseNote].filter(Boolean).join(" · ");
+  $("scorePlayers").innerHTML=r.scores.map((value,i)=>'<div class="score-player"><span>'+seatName(i)+' <small>'+(i===taker?"Preneur":i===partner?"Partenaire":"Défense")+'</small></span><strong class="'+(value>=0?"score-positive":"score-negative")+'">'+signed(value)+'</strong></div>').join("");
+}
+function openScore(){if(phase!=="done"||!lastScore)return;renderScore();$("scoreOverlay").hidden=false}
+function closeScore(){$("scoreOverlay").hidden=true}
 function canHumanBid(){return phase==="auction"&&turn===0&&!busy&&bids[0]===null}
 function canHumanPlay(){return !reviewOpen&&turn===0&&!busy&&phase==="human"&&hands[0]?.length>0}
 function updateSelection(){
@@ -103,7 +163,8 @@ function updateSelection(){
   }
   const c=hands[0].find(c=>c.id===selected);
   $("play").textContent=humanDiscard()?"Valider l’écart":"Jouer la carte";
-  $("play").hidden=!humanDiscard()&&!["human","bots","collect","done"].includes(phase);
+  $("play").hidden=!humanDiscard()&&!["human","bots","collect"].includes(phase);
+  $("next").hidden=phase!=="done";$("next").textContent="Résultat";
   $("play").disabled=humanDiscard()?discardIds.size!==dogSize():!c||!canHumanPlay();
   if(reviewOpen)$("hint").textContent="Dernier pli · jeu en pause";
   else if(humanDiscard())$("hint").textContent="Écart : "+discardIds.size+" / "+dogSize()+" cartes";
@@ -112,7 +173,7 @@ function updateSelection(){
   else if(phase==="contract")$("hint").textContent=seatName(taker)+" · "+BIDS[highestBid];
   else if(phase==="allpass")$("hint").textContent="Tous les joueurs ont passé";
   else if(phase==="void")$("hint").textContent="Petit sec · donne annulée";
-  else if(phase==="done")$("hint").textContent="Donne terminée · "+won[0]+" pli"+(won[0]===1?"":"s")+" remporté"+(won[0]===1?"":"s");
+  else if(phase==="done")$("hint").textContent=lastScore?"Donne terminée · "+signed(lastScore.scores[0])+" pts":"Donne terminée";
   else if(phase==="collect")$("hint").textContent=(lastWinner===0?"Tu remportes le pli !":seatName(lastWinner)+" remporte le pli")+(trickExpanded?" · toucher le pli pour reprendre":"");
   else if(!canHumanPlay())$("hint").textContent=seatName(turn)+" joue…";
   else if(c)$("hint").textContent=c.name+" sélectionné";
@@ -134,15 +195,15 @@ function renderSeats(){
   for(const [id,n,label,initial] of seats){
     const count=hands[n].length,el=$(id);
     el.classList.toggle("is-turn",["auction","human","bots"].includes(phase)&&turn===n);
-    el.classList.toggle("is-winner",phase==="collect"&&lastWinner===n);el.classList.toggle("is-taker",taker===n&&phase!=="auction");el.classList.toggle("is-dealer",dealer===n);el.classList.toggle("is-partner",partnerPublic&&partner===n);
-    el.innerHTML='<div class="seat-info"><span class="avatar">'+initial+'</span><div class="seat-name"><strong>'+label+(dealer===n?' <span class="dealer-mark" title="Donneur">D</span>':'')+(taker===n&&phase!=="auction"?' <span class="taker-mark" title="Preneur">P</span>':'')+(partnerPublic&&partner===n?' <span class="taker-mark" title="Partenaire">A</span>':'')+'</strong><small>'+count+' carte'+(count!==1?'s':'')+'</small></div></div><div class="opponent-hand" aria-hidden="true">'+Array.from({length:Math.min(count,9)},()=>'<i class="back"></i>').join('')+'</div><div id="won'+n+'" class="won-pile '+(pileCount(n)?"":"empty")+'" aria-label="'+pileLabel(n)+'">'+pileContents(pileCount(n))+'</div>';
+    el.classList.toggle("is-winner",phase==="collect"&&lastWinner===n);el.classList.toggle("is-taker",taker===n&&phase!=="auction");el.classList.toggle("is-opener",isOpener(n));el.classList.toggle("is-partner",partnerPublic&&partner===n);
+    el.innerHTML='<div class="seat-info"><span class="avatar">'+initial+'</span><div class="seat-name"><strong>'+label+(isOpener(n)?' <span class="opener-mark" title="Entame du pli">↗</span>':'')+(taker===n&&phase!=="auction"?' <span class="taker-mark" title="Preneur">P</span>':'')+(partnerPublic&&partner===n?' <span class="taker-mark" title="Partenaire">A</span>':'')+'</strong><small>'+count+' carte'+(count!==1?'s':'')+'</small></div></div><div class="opponent-hand" aria-hidden="true">'+Array.from({length:Math.min(count,9)},()=>'<i class="back"></i>').join('')+'</div><div id="won'+n+'" class="won-pile '+(pileCount(n)?"":"empty")+'" aria-label="'+pileLabel(n)+'">'+pileContents(pileCount(n))+'</div>';
   }
   $("won0").innerHTML=pileContents(pileCount(0));$("won0").classList.toggle("empty",!pileCount(0));$("won0").setAttribute("aria-label",pileLabel(0));
   const selfTaker=taker===0&&phase!=="auction",selfPartner=partnerPublic&&partner===0;
-  const selfBadges=(dealer===0?' <span class="dealer-mark" title="Donneur">D</span>':'')+(selfTaker?' <span class="taker-mark" title="Preneur">P</span>':'')+(selfPartner?' <span class="taker-mark" title="Partenaire">A</span>':'');
+  const selfBadges=(isOpener(0)?' <span class="opener-mark" title="Entame du pli">↗</span>':'')+(selfTaker?' <span class="taker-mark" title="Preneur">P</span>':'')+(selfPartner?' <span class="taker-mark" title="Partenaire">A</span>':'');
   $("selfRole").innerHTML=selfBadges;
   $("landscapeCount").innerHTML="Christophe · "+$("count").textContent+selfBadges;
-  for(const el of [$("playerStatus"),$("landscapeCount")]){el.classList.toggle("is-taker",selfTaker);el.classList.toggle("is-dealer",dealer===0);el.classList.toggle("is-partner",selfPartner)}
+  for(const el of [$("playerStatus"),$("landscapeCount")]){el.classList.toggle("is-taker",selfTaker);el.classList.toggle("is-opener",isOpener(0));el.classList.toggle("is-partner",selfPartner)}
   $("contractInfo").textContent=taker===null?"":BIDS[highestBid]+" · "+seatName(taker)+(called?" · "+called.name:"")+(partnerPublic&&playerCount===5?(partner===null?" · seul":" · "+seatName(partner)):"");
   $("dog").hidden=phase==="discard"||phase==="dog"||!!reserve&&reserveSeat()!==null;
   if(reserve&&reserveSeat()===null)$("dogCount").textContent="Chien · défense";
@@ -343,7 +404,7 @@ function launchCardPlay(){
  refreshPreparation();return advance(epoch);
 }
 function deal(){
-  epoch++;
+  epoch++;lastScore=null;closeScore();
   document.querySelectorAll(".collect-fly").forEach(el=>el.remove());
   dealer=dealer===null?1:nextSeat(dealer);
   firstLead=nextSeat(dealer);
@@ -383,7 +444,9 @@ async function collectAnimation(winner,e){
   await wait(PACE.collect+20);fly.remove();
 }
 async function finishTrick(e){
-  lastWinner=winnerOf(played);phase="collect";busy=true;
+  const finalTrick=hands.every(h=>h.length===0),excuse=played.find(x=>x.c.id==="E");
+  const sweepExcuse=finalTrick&&excuse&&captured.length>0&&captured.every(t=>isAttack(t.winner)===isAttack(excuse.seat));
+  lastWinner=sweepExcuse?excuse.seat:winnerOf(played);phase="collect";busy=true;
   renderSeats();updateSelection();
   await wait(PACE.showTrick);if(epoch!==e)return false;
   while((trickExpanded||reviewOpen)&&epoch===e)await wait(100);
@@ -393,7 +456,7 @@ async function finishTrick(e){
   collectAnimating=false;trickExpanded=false;
   lastCompleted={winner:lastWinner,cards:played.map(({c,seat})=>({c,seat})),number:round+1};
   captured.push(lastCompleted);won[lastWinner]++;round++;played=[];leader=turn=lastWinner;renderTrick();
-  if(!hands.some(h=>h.length)){phase="done";busy=false;if(playerCount===5)partnerPublic=true;renderSeats();updateSelection();return false;}
+  if(!hands.some(h=>h.length)){phase="done";busy=false;if(playerCount===5)partnerPublic=true;lastScore=scoreDeal(captured,reserve,highestBid,taker,partner,playerCount);renderSeats();updateSelection();openScore();return false;}
   phase=turn===0?"human":"bots";busy=true;
   renderSeats();updateSelection();
   await wait(PACE.between);return epoch===e;
@@ -422,6 +485,9 @@ for(let bid=0;bid<BIDS.length;bid++)$("bid"+bid).addEventListener("click",()=>hu
 $("auctionContinue").addEventListener("click",()=>{if(phase==="contract")startPlay();else if(phase==="allpass"||phase==="void")deal()});
 $("prepNext").addEventListener("click",()=>{if(phase==="dog")takeDog();else if(phase==="forced")launchCardPlay()});
 $("reviewClose").addEventListener("click",closeReview);
+$("scoreClose").addEventListener("click",closeScore);
+$("scoreNew").addEventListener("click",deal);
+$("next").addEventListener("click",openScore);
 $("game").addEventListener("click",event=>{const target=event.target.closest(".won-pile.reviewable");if(target)openReview(Number(target.dataset.reviewSeat))});
 $("game").addEventListener("keydown",event=>{const target=event.target.closest(".won-pile.reviewable");if(target&&(event.key==="Enter"||event.key===" ")){event.preventDefault();openReview(Number(target.dataset.reviewSeat))}});
 $("trick").addEventListener("click",toggleTrick);
