@@ -336,3 +336,39 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
     isolation:isolate;
   }
 }
+
+/* V0.12 — tour de jeu, plis gagnés et ramassage. */
+.seat.is-turn .avatar,.player-status.is-turn .your-icon{
+  border-color:#f5d894;box-shadow:0 0 0 2px #e6c98266;color:#fff4d0
+}
+.seat.is-winner .avatar,.player-status.is-winner .your-icon{
+  background:#e8c989;color:#203128;border-color:#f5d894;box-shadow:0 0 12px #e6c98288
+}
+.player-status:not(.is-turn) .turn-dot{visibility:hidden}
+.hand .card.unplayable{filter:brightness(.65);cursor:default}
+.hand .card.unplayable:hover{transform:none;box-shadow:none}
+.won-pile{position:absolute;display:flex;align-items:center;gap:3px;z-index:4;font-size:12px;font-weight:700;color:#fff4d2;white-space:nowrap;pointer-events:none}
+.won-pile.empty{visibility:hidden}
+.won-pile .pile-back{width:26px;height:40px;margin:0;flex:none;transform:rotate(-8deg)}
+.west .won-pile{left:calc(100% + 6px);bottom:0}
+.east .won-pile{right:calc(100% + 6px);bottom:0}
+.north .won-pile{left:calc(100% + 5px);bottom:0}
+.northwest .won-pile{right:calc(100% + 5px);bottom:0}
+.won-self{left:calc(50% - 118px);bottom:15px}
+.collecting .played{visibility:hidden}
+.collect-fly{position:fixed;z-index:100;pointer-events:none;width:52px;height:74px;transform:translate(-50%,-50%)}
+.collect-fly .back{position:absolute;width:42px;height:65px;top:3px;left:5px;border-width:2px}
+.collect-fly .back:first-child{transform:rotate(-10deg)}
+.collect-fly .back:nth-child(2){transform:rotate(5deg)}
+.collect-fly .back:nth-child(3){transform:rotate(13deg)}
+@media(max-width:600px) and (orientation:portrait){
+  .won-pile{gap:2px;font-size:10px}
+  .won-pile .pile-back{width:19px;height:30px}
+  .won-self{left:calc(50% - 98px);bottom:7px}
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .won-pile{gap:2px;font-size:10px}
+  .won-pile .pile-back{width:18px;height:28px}
+  .won-self{left:20%;bottom:3px}
+}
+@media(prefers-reduced-motion:reduce){.played{animation:none}}
