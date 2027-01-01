@@ -12,10 +12,11 @@ const tile=c.suit===4?55+c.n:c.suit===5?77:c.suit*14+(c.n-1);
 const col=tile%10,row=Math.floor(tile/10);
 const position=(col*100/9)+"% "+(row*100/7)+"%";
 el.classList.add("historical");
-const corners=c.suit===4
- ? index+index.replace('class="index"','class="index top-right"')+index.replace('class="index"','class="index bottom bottom-left"')+index.replace('class="index"','class="index bottom"')
- : index+index.replace('class="index"','class="index bottom"');
-el.innerHTML='<span class="historical-face" style="--sprite-pos:'+position+'"></span>'+corners;
+const corners=index+index.replace('class="index"','class="index top-right"')+index.replace('class="index"','class="index bottom bottom-left"')+index.replace('class="index"','class="index bottom"');
+const ornament=c.suit===4
+ ? '<span aria-hidden="true" class="trump-mosaic upper"><span class="mosaic-scan" style="--sprite-pos:'+position+'"></span></span><span aria-hidden="true" class="trump-mosaic lower"><span class="mosaic-scan" style="--sprite-pos:'+position+'"></span></span>'
+ : '';
+el.innerHTML='<span class="historical-face" style="--sprite-pos:'+position+'"></span>'+ornament+corners;
 if(interactive){el.type="button";el.dataset.id=c.id;el.setAttribute("aria-pressed",String(selected===c.id));if(selected===c.id)el.classList.add("selected");el.addEventListener("click",()=>{if(busy||played.length)return;if(selected===c.id)play();else{selected=c.id;updateSelection()}})}
 return el}
 function updateSelection(){for(const el of $("hand").children){const yes=el.dataset.id===selected;el.classList.toggle("selected",yes);el.setAttribute("aria-pressed",String(yes))}const c=hands[0].find(c=>c.id===selected);$("play").disabled=!c||busy||played.length>0;$("hint").textContent=c?c.name+" sélectionné":hands[0].length?"Sélectionnez une carte":"Donne terminée";}

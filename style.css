@@ -70,3 +70,24 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
 .card.historical.trump .index.top-right{left:auto;right:5%}
 .card.historical.trump .index.bottom{top:auto;bottom:3%;left:auto;right:5%}
 .card.historical.trump .index.bottom.bottom-left{left:5%;right:auto}
+
+/* V0.5 — les indices sont intégrés dans les marges, sans pastille. */
+.card.historical .index{background:transparent;box-shadow:none;padding:0;min-width:0;font-size:21cqw;top:3%;left:3%;line-height:.95}
+.card.historical .index .symbol{font-size:17cqw;margin-top:1px}
+.card.historical .index.top-right{left:auto;right:3%}
+.card.historical .index.bottom{top:auto;bottom:3%;left:auto;right:3%}
+.card.historical .index.bottom.bottom-left{left:3%;right:auto}
+.card.historical:not(.trump) .historical-face{inset:7% 11%;border-radius:3px}
+.card.historical:not(.trump) .index{color:inherit}
+.card.historical.excuse .index .symbol{display:none}
+
+/* Motif du scan original : la mosaïque gauche de son cartouche est affichée au centre. */
+.card.historical.trump .historical-face:before,.card.historical.trump .historical-face:after{height:20%;background:#f6f2e7;border:1px solid #d5c9ad}
+.trump-mosaic{position:absolute;left:35%;width:30%;height:17%;overflow:hidden;z-index:1;pointer-events:none;border-radius:1px}
+.trump-mosaic.upper{top:3.5%}
+.trump-mosaic.lower{bottom:3.5%;transform:rotate(180deg)}
+.mosaic-scan{position:absolute;display:block;width:400%;height:666.666667%;left:-24%;top:-26.666667%;background-image:url("tarot-grimaud-1898.webp");background-repeat:no-repeat;background-size:1000% 800%;background-position:var(--sprite-pos)}
+.card.historical.trump .index{font-size:25cqw;top:3.8%;left:4%}
+.card.historical.trump .index.top-right{left:auto;right:4%}
+.card.historical.trump .index.bottom{top:auto;bottom:3.8%;left:auto;right:4%}
+.card.historical.trump .index.bottom.bottom-left{left:4%;right:auto}
