@@ -1,5 +1,5 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.2.2";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.2.2";
+import {firebaseConfig} from "./firebase-config.js?v=0.2.3";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.2.3";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
 let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;
@@ -25,7 +25,12 @@ function controls(){
  const s=publicState,h=priv;return !!(connected&&!closed&&s&&h&&s.rev===h.rev&&!pending&&s.turn===h.seat&&(host||present(room.meta.host)));
 }
 const position=(i,n)=>n===4?[[50,86],[86,50],[50,14],[14,50]][i]:[[50,86],[86,57],[74,15],[26,15],[14,57]][i];
+// An interface error must never interrupt the host transaction scheduler.
 function render(){
+ try{renderGame()}
+ catch(e){console.error("Affichage de la partie :",e);msg("Erreur d’affichage. Actualise la page pour retrouver la partie.")}
+}
+function renderGame(){
  connection();if(closed)return;if(!publicState||!priv){if(!closed&&!hostFault)msg("En attente de l’hôte et de la distribution…");return}
  if(publicState.rev!==priv.rev)return;
  const s=publicState,h=priv,me=h.seat;
@@ -53,13 +58,13 @@ function render(){
  $("trick").replaceChildren();
  for(const x of s.trick){const d=node("div",s.phase==="collect"&&x.seat===s.lastWinner?"winner":"");d.append(card(x.c),node("small","",names[x.seat]));$("trick").append(d)}
  const lastHandful=s.handfuls.at(-1);
- $("announcement").textContent=s.phase==="collect"?names[s.lastWinner]+" remporte le pli":lastHandful&&s.history.length===0?names[lastHandful.seat]+" · "+["Simple","Double","Triple"][lastHandful.level]+" poignée":s.shownTrumps.length&&s.history.length===0?"Atout(s) écarté(s) montré(s)":"";
+ $("announcement").textContent=s.phase==="collect"?names[s.lastWinner]+" remporte le pli":lastHandful&&!s.last?names[lastHandful.seat]+" · "+["Simple","Double","Triple"][lastHandful.level]+" poignée":s.shownTrumps.length&&!s.last?"Atout(s) écarté(s) montré(s)":"";
  const instructions={auction:turnName+" de parler",call:turnName+" d’appeler un honneur",dog:turnName+" de prendre le chien",discard:turnName+" de faire l’écart",chelem:turnName+" d’annoncer le chelem",handful:turnName+" d’annoncer une poignée",play:turnName+" de jouer",collect:names[s.lastWinner]+" remporte le pli",allpass:"Tous les joueurs ont passé",void:"Petit sec : "+names[s.voidSeat],done:s.result?.success?"Contrat réussi":"Contrat chuté"};
  $("turnLabel").textContent=(pending?"Envoi en cours…":instructions[s.phase]||"");
  $("lastTrick").hidden=!s.last;$("actions").replaceChildren();$("detailCards").replaceChildren();$("hand").replaceChildren();
  const showCards=a=>{for(const c of a)$("detailCards").append(card(c))};
- if(["dog","discard"].includes(s.phase))showCards(s.shownDog);else if(s.shownTrumps.length&&s.history.length===0)showCards(s.shownTrumps);
- if(lastHandful&&s.history.length===0){showCards(lastHandful.cards)}
+ if(["dog","discard"].includes(s.phase))showCards(s.shownDog);else if(s.shownTrumps.length&&!s.last)showCards(s.shownTrumps);
+ if(lastHandful&&!s.last){showCards(lastHandful.cards)}
  if(s.phase==="auction"&&active)for(let i=0;i<5;i++)button(bids[i],()=>send("bid",i),i>0,i>0&&i<=s.bid);
  if(s.phase==="call"&&active)for(const c of h.call)$("detailCards").append(card(c,()=>send("call",c.id)));
  if(s.phase==="dog"&&active)button("Prendre le chien",()=>send("dog",null));
@@ -121,7 +126,7 @@ async function commit(expected,mutate){
    fault("Action non confirmée par Firebase. Relance la synchronisation ou réessaie l’action.");
   }
  }catch(e){fault("Synchronisation hôte : "+e.message)}
- finally{processing=false;render();schedule()}
+ finally{processing=false;try{render()}finally{schedule()}}
 }
 function nextDeal(){
  const s=hostState;if(!host||!terminal(s)||processing)return;
