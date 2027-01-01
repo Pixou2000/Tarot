@@ -10,20 +10,33 @@ const BIDS=["Passe","Petite","Garde","Garde sans","Garde contre"];
 let dealer=null,firstLead=0,highestBid=0,taker=null,bids=[],bidCount=0,petitSecSeat=null;
 let called=null,partner=null,partnerPublic=false,reserve=null,discardIds=new Set(),captured=[],shownTrumps=[];
 let sheetOpen=false,recordedEpoch=null,ledgerConfirm=false,ledgerSaveError=false;
-const LEDGER_KEY="tarot.feuille-de-marque.v1";
-function loadLedger(){
+const LEDGER_KEY="tarot.feuille-de-marque.v2",LEGACY_LEDGER_KEY="tarot.feuille-de-marque.v1",LEVEL_KEY="tarot.difficulte.v1";
+const LEVELS={debutant:"Débutant",intermediaire:"Intermédiaire",avance:"Avancé"};
+function validLedger(data){
  const blank={4:[],5:[]};
+ if(data)for(const n of [4,5])if(Array.isArray(data[n]))blank[n]=data[n].filter(r=>r&&Number.isInteger(r.taker)&&r.taker>=0&&r.taker<n&&Number.isInteger(r.bid)&&r.bid>=1&&r.bid<=4&&Array.isArray(r.scores)&&r.scores.length===n&&r.scores.every(Number.isFinite)&&r.scores.reduce((a,b)=>a+b,0)===0);
+ return blank;
+}
+function loadLevel(){try{const v=localStorage.getItem(LEVEL_KEY);if(Object.hasOwn(LEVELS,v))return v}catch(e){}return "intermediaire"}
+let gameLevel=loadLevel();
+function loadLedgers(){
+ const blank={debutant:validLedger(null),intermediaire:validLedger(null),avance:validLedger(null)};
  try{
   const data=JSON.parse(localStorage.getItem(LEDGER_KEY)||"null");
-  if(!data)return blank;
-  for(const n of [4,5])if(Array.isArray(data[n]))blank[n]=data[n].filter(r=>r&&Number.isInteger(r.taker)&&r.taker>=0&&r.taker<n&&Number.isInteger(r.bid)&&r.bid>=1&&r.bid<=4&&Array.isArray(r.scores)&&r.scores.length===n&&r.scores.every(Number.isFinite)&&r.scores.reduce((a,b)=>a+b,0)===0);
+  if(data)for(const level of Object.keys(LEVELS))blank[level]=validLedger(data[level]);
+  else blank.intermediaire=validLedger(JSON.parse(localStorage.getItem(LEGACY_LEDGER_KEY)||"null"));
  }catch(e){if(typeof localStorage!=="undefined")ledgerSaveError=true}
  return blank;
 }
-let ledger=loadLedger();
+let ledgers=loadLedgers(),ledger=ledgers[gameLevel];
 function saveLedger(){
- try{localStorage.setItem(LEDGER_KEY,JSON.stringify(ledger));ledgerSaveError=false}
+ try{localStorage.setItem(LEDGER_KEY,JSON.stringify(ledgers));localStorage.setItem(LEVEL_KEY,gameLevel);ledgerSaveError=false}
  catch(e){ledgerSaveError=true}
+}
+function setLevel(level,confirmed=false){
+ if(!Object.hasOwn(LEVELS,level)||level===gameLevel)return false;
+ if(!confirmed&&!["done","void","allpass"].includes(phase)&&!window.confirm("Changer de niveau abandonne la donne en cours. Les scores terminés sont conservés. Continuer ?")){$("difficulty").value=gameLevel;return false}
+ gameLevel=level;ledger=ledgers[level];$("difficulty").value=level;dealer=null;saveLedger();deal();return true;
 }
 function recordCompletedScore(result){
  if(!result||recordedEpoch===epoch)return false;
@@ -44,7 +57,7 @@ function renderLedgerBadge(){
 function renderLedger(){
  const rows=ledger[playerCount],totals=ledgerTotals();
  const names=Array.from({length:playerCount},(_,i)=>seatName(i));
- $("ledgerTitle").textContent="Feuille de marque · "+playerCount+" joueurs";
+ $("ledgerTitle").textContent="Feuille de marque · "+playerCount+" joueurs · "+LEVELS[gameLevel];
  $("ledgerSub").textContent=rows.length+" donne"+(rows.length===1?"":"s")+" terminée"+(rows.length===1?"":"s");
  $("ledgerHead").innerHTML='<tr><th scope="col">Donne / contrat</th>'+names.map(name=>'<th scope="col">'+name+'</th>').join("")+'</tr>';
  $("ledgerBody").innerHTML=rows.map((r,i)=>'<tr><th scope="row"><strong>'+String(i+1)+' · '+BIDS[r.bid]+'</strong><small>'+seatName(r.taker)+(r.partner!==null&&Number.isInteger(r.partner)?" + "+seatName(r.partner):"")+' · '+(r.success?"réussie":"chutée")+'</small></th>'+r.scores.map(v=>'<td class="'+scoreClass(v)+'">'+signed(v)+'</td>').join("")+'</tr>').join("");
@@ -560,7 +573,7 @@ function launchCardPlay(){
  refreshPreparation();return advance(epoch);
 }
 function deal(){
-  epoch++;lastScore=null;closeScore();closeLedger();renderLedgerBadge();chelemAnnounced=false;chelemAsked=false;handfuls=[];handfulChecked=Array(playerCount).fill(false);pendingHandful=null;renderAnnouncement();
+  epoch++;lastScore=null;closeScore();closeLedger();$("difficulty").value=gameLevel;renderLedgerBadge();chelemAnnounced=false;chelemAsked=false;handfuls=[];handfulChecked=Array(playerCount).fill(false);pendingHandful=null;renderAnnouncement();
   document.querySelectorAll(".collect-fly").forEach(el=>el.remove());
   dealer=dealer===null?1:nextSeat(dealer);
   firstLead=nextSeat(dealer);
@@ -645,6 +658,100 @@ function chooseBotCard(seat,legal){
  if(winning.length&&!publicAlly(currentWinner))return winning.sort((a,b)=>a.n-b.n)[0];
  return candidates.sort((a,b)=>cardHalfPoints(a)-cardHalfPoints(b)||a.n-b.n)[0];
 }
+const calibratedStrategies=(()=>{
+const value=c=>["T1","T21","E"].includes(c.id)||c.suit<4&&c.n===14?4.5:c.suit<4&&c.n>=11?(c.n-10)+.5:.5;
+const suitAsked=t=>t.find(x=>x.c.suit!==5)?.c.suit??null;
+function winner(t){
+ const s=suitAsked(t);if(s===null)return t[0].seat;
+ const tr=t.filter(x=>x.c.suit===4),a=tr.length?tr:t.filter(x=>x.c.suit===s);
+ return a.reduce((x,y)=>x.c.n>y.c.n?x:y).seat;
+}
+function legal(hand,t){
+ const s=suitAsked(t);if(s===null)return [...hand];
+ const e=hand.filter(c=>c.suit===5),same=hand.filter(c=>c.suit===s);
+ if(s!==4&&same.length)return [...same,...e];
+ const tr=hand.filter(c=>c.suit===4);if(!tr.length)return [...hand];
+ const hi=Math.max(0,...t.filter(x=>x.c.suit===4).map(x=>x.c.n)),above=tr.filter(c=>c.n>hi);
+ return [...(above.length?above:tr),...e];
+}
+const next=(s,n)=>(s+n-1)%n;
+function publicTeam(x){
+ const {seat,taker,n,called,hand,partnerPublic,publicPartner}=x;
+ if(n===4||partnerPublic){
+  const attack=i=>i===taker||(partnerPublic&&i===publicPartner);
+  return i=>attack(i)===attack(seat)?1:0;
+ }
+ const holds=!!called&&hand.some(c=>c.id===called.id);
+ if(holds)return i=>i===seat||i===taker?1:0;
+ if(seat===taker)return i=>i===seat?1:1/(n-1);
+ return i=>i===seat?1:i===taker?0:(n-3)/(n-2);
+}
+function observed(x){
+ const forbidden=Array.from({length:x.n},()=>new Set());
+ const maxTrump=Array(x.n).fill(21);
+ const played=new Set();
+ for(const trick of [...x.history.map(t=>t.cards),x.table]){
+  let s=null,hi=0;
+  for(const {seat,c} of trick){
+   played.add(c.id);
+   if(c.suit===5)continue;
+   if(s!=="none"&&s!==null&&c.suit!==s){
+    forbidden[seat].add(s);
+    if(c.suit!==4)forbidden[seat].add(4);
+   }
+   if(c.suit===4&&c.n<hi)maxTrump[seat]=Math.min(maxTrump[seat],hi);
+   if(s===null)s=c.suit;
+   if(c.suit===4)hi=Math.max(hi,c.n);
+  }
+ }
+ return {forbidden,maxTrump,played};
+}
+function protect(x,choices,obs){
+ if(choices.length===1)return choices;
+ const hand=x.hand,seen=new Set([...obs.played,...hand.map(c=>c.id),...x.knownReserve.map(c=>c.id)]);
+ const safe=x.deck.filter(c=>c.suit===4&&c.n>1).every(c=>seen.has(c.id));
+ let a=choices;
+ if(!safe&&a.some(c=>c.id!=="T1"))a=a.filter(c=>c.id!=="T1");
+ const excuse=a.find(c=>c.id==="E");
+ const ally=publicTeam(x);
+ const sweep=x.history.length>0&&x.history.every(t=>ally(t.winner)===1);
+ if(excuse&&hand.length===2&&!sweep)return [excuse];
+ if(a.length>1&&excuse)a=a.filter(c=>c.id!=="E");
+ return a;
+}
+function beginner(x){const candidates=protect(x,x.legal,observed(x));return candidates[Math.floor(x.rng()*candidates.length)]}
+function hybrid(x,reference){
+ if(x.table.length)return reference;
+ const obs=observed(x),choices=protect(x,x.legal,obs);
+ if(choices.length===1)return choices[0];
+ const seen=new Set([...obs.played,...x.hand.map(c=>c.id),...x.knownReserve.map(c=>c.id)]);
+ const unknown=x.deck.filter(c=>!seen.has(c.id));
+ const team=publicTeam(x);
+ const attack=x.seat===x.taker||!!x.called&&x.hand.some(c=>c.id===x.called.id)||(x.partnerPublic&&x.seat===x.publicPartner);
+ const trumps=x.hand.filter(c=>c.suit===4&&c.id!=="T1");
+ const others=Array.from({length:x.n},(_,i)=>i).filter(i=>i!==x.seat&&team(i)<1);
+ // Cash a master suit only if no known hostile cut, and keep the Petit protected.
+ const masters=choices.filter(c=>c.suit<4&&c.n>=11&&!unknown.some(k=>k.suit===c.suit&&k.n>c.n)&&!others.some(i=>obs.forbidden[i].has(c.suit)&&!obs.forbidden[i].has(4)));
+ if(masters.length)return masters.sort((a,b)=>value(b)-value(a))[0];
+ if(attack&&trumps.length>=5){
+  const high=choices.filter(c=>c.suit===4&&c.id!=="T1"&&!unknown.some(k=>k.suit===4&&k.n>c.n));
+  if(high.length)return high.sort((a,b)=>a.n-b.n)[0];
+ }
+ if(!attack){
+  const force=choices.filter(c=>c.suit<4&&c.n<=10&&obs.forbidden[x.taker].has(c.suit)&&!obs.forbidden[x.taker].has(4));
+  if(force.length)return force.sort((a,b)=>a.n-b.n)[0];
+ }
+ return reference;
+}
+
+return {beginner,hybrid};
+})();
+function chooseLevelCard(seat,legal){
+ if(gameLevel==="intermediaire")return chooseBotCard(seat,legal);
+ const info={n:playerCount,seat,taker,hand:[...hands[seat]],legal:[...legal],deck,history:captured,table:played,handSize:playerCount===5?15:18,called,partnerPublic,publicPartner:partnerPublic?partner:null,knownReserve:seat===taker&&highestBid<=2?[...reserve.cards]:[],rng:Math.random};
+ if(gameLevel==="debutant")return calibratedStrategies.beginner(info);
+ return calibratedStrategies.hybrid(info,chooseBotCard(seat,legal));
+}
 async function advance(e){
   while(epoch===e){
     if(!await waitForReview(e))return;
@@ -655,7 +762,7 @@ async function advance(e){
     await wait(PACE.ai);if(epoch!==e||!await waitForReview(e))return;
     const legal=playableCards(hands[turn],played);
     if(!legal.length)return;
-    const c=chooseBotCard(turn,legal);
+    const c=chooseLevelCard(turn,legal);
     addPlay(turn,c);
   }
 }
@@ -683,6 +790,7 @@ $("game").addEventListener("click",event=>{const target=event.target.closest(".w
 $("game").addEventListener("keydown",event=>{const target=event.target.closest(".won-pile.reviewable");if(target&&(event.key==="Enter"||event.key===" ")){event.preventDefault();openReview(Number(target.dataset.reviewSeat))}});
 $("trick").addEventListener("click",toggleTrick);
 $("trick").addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleTrick()}});
+$("difficulty").addEventListener("change",()=>setLevel($("difficulty").value));
 $("mode4").addEventListener("click",()=>setMode(4));
 $("mode5").addEventListener("click",()=>setMode(5));
 $("deal").addEventListener("click",deal);$("play").addEventListener("click",play);

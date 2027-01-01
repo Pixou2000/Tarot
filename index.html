@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.20"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#122e26"><title>Tarot — Table de jeu</title><link rel="stylesheet" href="style.css?v=0.21"></head>
 <body>
-<header><div class="brand"><div class="brand-icon">♠</div><div><h1>Tarot</h1><div class="table-mode" role="group" aria-label="Nombre de joueurs"><button id="mode4" type="button" aria-pressed="true">4 joueurs</button><button id="mode5" type="button" aria-pressed="false">5 joueurs</button></div></div></div><div class="tools"><button id="sort" class="secondary" title="Changer le tri">⇅ <span>Tri : couleurs</span></button><button id="ledgerButton" class="secondary" title="Feuille de marque" aria-label="Feuille de marque">Scores <span id="ledgerCount" hidden></span></button><button id="deal" class="primary">Nouvelle donne</button></div></header>
+<header><div class="brand"><div class="brand-icon">♠</div><div><h1>Tarot</h1><div class="game-settings"><div class="table-mode" role="group" aria-label="Nombre de joueurs"><button id="mode4" type="button" aria-pressed="true">4 joueurs</button><button id="mode5" type="button" aria-pressed="false">5 joueurs</button></div><select id="difficulty" aria-label="Niveau des adversaires" title="Niveau des adversaires"><option value="debutant">Débutant</option><option value="intermediaire" selected>Intermédiaire</option><option value="avance">Avancé</option></select></div></div></div><div class="tools"><button id="sort" class="secondary" title="Changer le tri">⇅ <span>Tri : couleurs</span></button><button id="ledgerButton" class="secondary" title="Feuille de marque" aria-label="Feuille de marque">Scores <span id="ledgerCount" hidden></span></button><button id="deal" class="primary">Nouvelle donne</button></div></header>
 <main>
 <section id="game" class="game" aria-label="Table de tarot">
 <div id="table" class="table"><div class="felt-line"></div>
@@ -66,5 +66,5 @@
   <div id="ledgerConfirm" hidden><p>Effacer la feuille actuelle et redistribuer ?</p><div class="score-actions"><button id="ledgerCancel" class="secondary" type="button">Annuler</button><button id="ledgerYes" class="primary" type="button">Remettre à zéro</button></div></div>
  </div>
 </div>
-<footer><span>V0.20 · Feuille de marque</span><span>Enchères, chien, écart, annonces et scores</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
-<script src="app.js?v=0.20"></script></body></html>
+<footer><span>V0.21 · Niveaux de jeu</span><span>Enchères, chien, écart, annonces et scores</span><a class="source" href="https://commons.wikimedia.org/wiki/Category:Tarot_nouveau_-_Grimaud_-_1898" target="_blank" rel="noopener noreferrer">Cartes : Grimaud 1898 · BnF / Wikimedia Commons (domaine public)</a></footer>
+<script src="app.js?v=0.21"></script></body></html>
