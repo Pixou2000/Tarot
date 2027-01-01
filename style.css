@@ -297,3 +297,20 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
   .center{inset:26px 18% 1px}
   .dog{right:17%;bottom:2%}
 }
+
+/* V0.10 — deux demi-cartes visibles en paysage sur téléphone.
+   Les cartes restent entières en mémoire et affichées intégralement sur le tapis. */
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .hand,.five .hand{
+    --row-step:calc(var(--ch) * .5);
+    grid-auto-rows:var(--row-step);
+    padding:8px 0 0;
+    height:calc(var(--ch) + 8px);
+    overflow:hidden;
+  }
+  .hand:has(.card:nth-child(10)),
+  .five .hand:has(.card:nth-child(9)){
+    height:calc(var(--ch) + 8px);
+  }
+  .hand-panel{padding-bottom:0}
+}
