@@ -5,7 +5,7 @@ const courts={11:["V","Valet","♜"],12:["C","Cavalier","♞"],13:["D","Dame","�
 const ranks=Array.from({length:14},(_,i)=>i+1);
 const deck=[...suits.flatMap((s,si)=>ranks.map(n=>({id:s.symbol+n,suit:si,n,rank:courts[n]?.[0]||String(n),name:(courts[n]?.[1]||n)+" de "+s.name,symbol:s.symbol,red:!!s.red}))),...Array.from({length:21},(_,i)=>({id:"T"+(i+1),suit:4,n:i+1,rank:String(i+1),name:"Atout "+(i+1),symbol:"★"})),{id:"E",suit:5,n:0,rank:"E",name:"Excuse",symbol:"✦"}];
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-let hands=[],dog=[],selected=null,played=[],round=0,trumpFirst=false,busy=false,epoch=0,playerCount=4,turn=0,leader=0,phase="human",won=[],lastWinner=null;
+let hands=[],dog=[],selected=null,played=[],round=0,trumpFirst=false,busy=false,epoch=0,playerCount=4,turn=0,leader=0,phase="human",won=[],lastWinner=null,trickExpanded=false,collectAnimating=false;
 function card(c,interactive=false){const el=document.createElement(interactive?"button":"div");el.className="card"+(c.red?" red":"")+(c.suit===4?" trump":c.suit===5?" excuse":"");el.setAttribute("aria-label",c.name);el.title=c.name;
 const index='<span class="index">'+c.rank+'<span class="symbol">'+c.symbol+'</span></span>';
 const tile=c.suit===4?55+c.n:c.suit===5?77:c.suit*14+(c.n-1);
@@ -58,7 +58,7 @@ function updateSelection(){
   const c=hands[0].find(c=>c.id===selected);
   $("play").disabled=!c||!canHumanPlay();
   if(phase==="done")$("hint").textContent="Donne terminée · "+won[0]+" pli"+(won[0]===1?"":"s")+" remporté"+(won[0]===1?"":"s");
-  else if(phase==="collect")$("hint").textContent=lastWinner===0?"Tu remportes le pli !":seatName(lastWinner)+" remporte le pli";
+  else if(phase==="collect")$("hint").textContent=(lastWinner===0?"Tu remportes le pli !":seatName(lastWinner)+" remporte le pli")+(trickExpanded?" · toucher le pli pour reprendre":"");
   else if(!canHumanPlay())$("hint").textContent=seatName(turn)+" joue…";
   else if(c)$("hint").textContent=c.name+" sélectionné";
   else {const asked=askedSuit(played);$("hint").textContent=asked===null?"À toi d'entamer":("À toi · "+(asked===4?"Atout":suits[asked].name)+" demandé");}
@@ -85,10 +85,23 @@ function renderSeats(){
   $("playerStatus").classList.toggle("is-turn",canHumanPlay());
   $("playerStatus").classList.toggle("is-winner",phase==="collect"&&lastWinner===0);
 }
+function updateTrickView(){
+  const el=$("trick");
+  el.classList.toggle("expanded",trickExpanded);
+  el.setAttribute("aria-expanded",String(trickExpanded));
+  el.setAttribute("aria-label",trickExpanded?"Refermer le pli et reprendre le jeu":"Aligner les cartes du pli");
+  el.title=trickExpanded?"Toucher pour reprendre":"Toucher pour aligner les cartes";
+  el.tabIndex=played.length&&!collectAnimating?0:-1;
+}
+function toggleTrick(){
+  if(!played.length||collectAnimating)return;
+  trickExpanded=!trickExpanded;updateTrickView();updateSelection();
+}
 function renderTrick(){
   $("trick").classList.remove("collecting");
-  $("trick").replaceChildren(...played.map(({c,seat})=>{const el=card(c);el.classList.add("played");el.dataset.seat=seat;return el}));
+  $("trick").replaceChildren(...played.map(({c,seat})=>{const el=card(c);el.classList.add("played");el.dataset.seat=seat;el.setAttribute("aria-label",seatName(seat)+" : "+c.name);return el}));
   $("trick").classList.toggle("active",played.length>0);
+  updateTrickView();
 }
 function hideDog(){$("dog").classList.remove("revealed");$("dogFaces").hidden=true;$("dogFaces").replaceChildren()}
 function deal(){
@@ -98,7 +111,7 @@ function deal(){
   hands=Array.from({length:playerCount},(_,i)=>a.slice(i*handSize,(i+1)*handSize));
   dog=a.slice(playerCount*handSize);
   $("dogCount").textContent="Chien · "+dog.length+" cartes";
-  selected=null;played=[];round=0;busy=false;turn=leader=0;phase="human";won=Array(playerCount).fill(0);lastWinner=null;
+  selected=null;played=[];round=0;busy=false;turn=leader=0;phase="human";won=Array(playerCount).fill(0);lastWinner=null;trickExpanded=false;collectAnimating=false;
   hideDog();renderHand();renderSeats();renderTrick();$("next").hidden=true;$("play").hidden=false;
 }
 function addPlay(seat,c){
@@ -127,7 +140,11 @@ async function finishTrick(e){
   lastWinner=winnerOf(played);phase="collect";busy=true;
   renderSeats();updateSelection();
   await wait(PACE.showTrick);if(epoch!==e)return false;
+  while(trickExpanded&&epoch===e)await wait(100);
+  if(epoch!==e)return false;
+  collectAnimating=true;updateTrickView();
   await collectAnimation(lastWinner,e);if(epoch!==e)return false;
+  collectAnimating=false;trickExpanded=false;
   won[lastWinner]++;round++;played=[];leader=turn=lastWinner;renderTrick();
   if(!hands.some(h=>h.length)){phase="done";busy=false;renderSeats();updateSelection();return false;}
   phase=turn===0?"human":"bots";busy=true;
@@ -152,6 +169,8 @@ function play(){
   busy=true;phase="bots";selected=null;const e=epoch;addPlay(0,c);return advance(e);
 }
 function setMode(n){if(n===playerCount)return;playerCount=n;$("game").classList.toggle("five",n===5);$("mode4").setAttribute("aria-pressed",String(n===4));$("mode5").setAttribute("aria-pressed",String(n===5));deal()}
+$("trick").addEventListener("click",toggleTrick);
+$("trick").addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleTrick()}});
 $("mode4").addEventListener("click",()=>setMode(4));
 $("mode5").addEventListener("click",()=>setMode(5));
 $("deal").addEventListener("click",deal);$("play").addEventListener("click",play);

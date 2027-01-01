@@ -408,3 +408,68 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
 @media (orientation:landscape) and (max-height:320px) and (max-width:1100px){
   .trick .played,.five .trick .played{width:44px;height:70px}
 }
+
+/* V0.14 — les cartes du pli se superposent selon la place de chaque joueur. */
+.trick,.five .trick{
+  --tw:60px;--th:96px;--yshift:.24;
+  width:calc(var(--tw) * 2.35);
+  height:calc(var(--th) * 1.5);
+  position:relative;flex:none;scale:1;
+}
+.five .trick{width:calc(var(--tw) * 2.55)}
+.trick.active{display:block;cursor:zoom-in}
+.trick .played,.five .trick .played{
+  --dx:0px;--dy:0px;--rot:0deg;
+  position:absolute!important;
+  left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+  width:var(--tw);height:var(--th);
+  transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) rotate(var(--rot))!important;
+  isolation:isolate;z-index:0;
+}
+.trick .played[data-seat="0"]{--dy:calc(var(--th) * var(--yshift));--rot:-2deg}
+.trick .played[data-seat="1"]{--dx:calc(var(--tw) * .67);--rot:11deg}
+.trick .played[data-seat="2"]{--dy:calc(var(--th) * var(--yshift) * -1);--rot:2deg}
+.trick .played[data-seat="3"]{--dx:calc(var(--tw) * -.67);--rot:-11deg}
+.five .trick .played[data-seat="1"]{--dx:calc(var(--tw) * .76);--dy:calc(var(--th) * .07);--rot:10deg}
+.five .trick .played[data-seat="2"]{--dx:calc(var(--tw) * .36);--dy:calc(var(--th) * var(--yshift) * -1);--rot:5deg}
+.five .trick .played[data-seat="3"]{--dx:calc(var(--tw) * -.36);--dy:calc(var(--th) * var(--yshift) * -1);--rot:-5deg}
+.five .trick .played[data-seat="4"]{--dx:calc(var(--tw) * -.76);--dy:calc(var(--th) * .07);--rot:-10deg}
+/* Un toucher étale le pli dans l'ordre chronologique des coups. */
+.center:has(.trick.expanded){z-index:9}
+.trick.expanded,.five .trick.expanded{
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  position:relative;width:max-content;height:auto;padding:6px;
+  border:1px solid #e6c9828c;border-radius:9px;background:#174c37;box-shadow:0 6px 24px #0005;
+  cursor:zoom-out;
+}
+.trick.expanded .played,.five .trick.expanded .played{
+  position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  transform:none!important;order:0!important;flex:none;animation:none;
+}
+.trick:focus-visible{outline:2px solid #ffdb83;outline-offset:3px}
+.trick.collecting{cursor:default}
+
+/* Les plis du joueur sont près de sa main, à gauche. */
+.hand-panel{position:relative}
+.won-self{left:6px;top:4px;bottom:auto}
+.hand-top{padding-left:48px}
+@media(min-width:601px) and (min-height:521px){
+  .trick{--tw:74px;--th:118px}
+  .five .trick{--tw:70px;--th:112px}
+}
+@media(max-width:600px) and (orientation:portrait){
+  .trick{--tw:46px;--th:73px}
+  .five .trick{--tw:44px;--th:70px}
+  .hand-top{padding-left:37px}
+  .won-self{top:3px;left:2px}
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .trick,.five .trick{--tw:clamp(43px,14dvh,67px);--th:clamp(69px,22.4dvh,107px);--yshift:.15}
+  .hand-panel{--pile-card:min(calc((100vw - 120px)/6.36),clamp(48px,20dvh,88px));--half-span:3.18}
+  .five .hand-panel{--pile-card:min(calc((100vw - 120px)/5.69),clamp(48px,20dvh,88px));--half-span:2.845}
+  .hand-top{padding-left:4px}
+  .won-self{left:max(5px,calc(50% - var(--pile-card) * var(--half-span) - 48px));top:46px;bottom:auto}
+}
+@media (orientation:landscape) and (max-height:320px) and (max-width:1100px){
+  .trick,.five .trick{--tw:44px;--th:70px}
+}
