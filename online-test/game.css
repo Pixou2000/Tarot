@@ -268,3 +268,46 @@
  .online-game .connection.online #status{font-size:0!important}
  .online-game header .tools{gap:2px}
 }
+
+/* V0.3.3 — seuls les plis gagnés sont représentés par des cartes retournées. */
+.online-game .seat .opponent-hand{display:none!important}
+@media(min-height:521px) and (min-width:601px){
+ .online-game .hand-top{padding-left:60px}
+}
+
+/* V0.3.4 — identités sobres, rôles distincts et tour visible. */
+.online-game .seat .seat-info,
+.online-game .player-status,
+.online-game .landscape-count {
+ background:none!important;color:#fff9e9!important;
+ outline:none!important;box-shadow:none!important;border-radius:0!important;
+}
+.online-game .seat .seat-info {padding:0 3px!important;justify-content:center;text-align:center}
+.online-game .player-status,.online-game .landscape-count {padding:0!important}
+.online-game .seat-name strong {font-weight:680;line-height:1.13;color:#fff9e9}
+.online-game .seat .seat-name small,.online-game .player-status small {color:#c6e0d1!important;font-weight:400}
+.online-game .seat-roles {display:flex;justify-content:center;align-items:center;gap:3px;flex-wrap:wrap;margin-top:3px}
+.online-game .seat-roles:empty {display:none}
+.online-game #selfRole {display:inline-flex;align-items:center;gap:4px;margin-left:5px}
+.online-game #selfRole:empty {display:none}
+.online-game .dealer-mark,.online-game .taker-mark,.online-game .opener-mark,
+.online-game .partner-mark,.online-game .handful-mark {
+ display:inline-block;vertical-align:middle;font-size:.73rem;font-weight:700;
+ line-height:1.15;padding:2px 4px;white-space:nowrap;border-radius:4px;
+ background:#102f26;color:#f5efd9;border:1px solid #e8c98980;
+}
+.online-game .dealer-mark {background:transparent;color:#fff9e9;border-color:#e5e6d3}
+.online-game .taker-mark,.online-game .partner-mark {color:#ffe09f;background:#143d2e;border-color:#e8c989b0}
+.online-game .opener-mark {border-color:#b4d7ab;color:#c9efbc;background:transparent}
+.online-game .handful-mark {border-color:#b4d7ab80;color:#d7e9cd;background:transparent}
+.online-game .seat.is-turn .seat-name strong,
+.online-game .player-status.is-turn #selfName {color:#fff2ba;text-decoration:underline;text-decoration-color:#f4d28a;text-decoration-thickness:2px;text-underline-offset:4px}
+.online-game .seat .current-turn-label {color:#fff0bd;background:none;padding:2px 0 0;font-weight:750;letter-spacing:.03em}
+.online-game .seat.is-winner .seat-name strong {color:#cef1b7}
+.online-game .landscape-count>span {margin-right:3px}
+@media(max-width:600px), (orientation:landscape) and (max-height:520px) and (max-width:1100px){
+ .online-game .dealer-mark,.online-game .taker-mark,.online-game .opener-mark,
+ .online-game .partner-mark,.online-game .handful-mark {font-size:10px;padding:1px 3px}
+ .online-game .seat-roles {gap:2px;margin-top:2px}
+ .online-game .seat-name small {margin-top:1px}
+}

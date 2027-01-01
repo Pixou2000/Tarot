@@ -1,5 +1,5 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.3.2";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.2";
+import {firebaseConfig} from "./firebase-config.js?v=0.3.4";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.4";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
 let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;
@@ -44,12 +44,13 @@ function pileModel(s){
  const r=reserve(s),rSeat=r?(r.attack?s.taker:grouped?defender:null):null;
  return {counts,target,r,rSeat};
 }
-function badges(s,i){
- const list=[];
- if(!terminal(s)&&s.leader===i&&s.phase!=="auction"){const b=node("span","opener-mark","↗");b.title="Entame du pli";list.push(b)}
- if(s.taker===i&&s.phase!=="auction"){const b=node("span","taker-mark","P");b.title="Preneur";list.push(b)}
- if(s.partner===i){const b=node("span","taker-mark","A");b.title="Partenaire";list.push(b)}
- const h=s.handfuls.find(x=>x.seat===i);if(h){const b=node("span","handful-mark",String(h.level+1)+"P");b.title=handfulNames[h.level];list.push(b)}
+function badges(s,i,compact=false){
+ const list=[],mark=(cls,label,title)=>{const b=node("span",cls,label);b.title=title;b.setAttribute("aria-label",title);list.push(b)};
+ if(s.dealer===i)mark("dealer-mark","D","Donneur");
+ if(!terminal(s)&&s.leader===i&&s.phase!=="auction")mark("opener-mark","↗","Entame du pli");
+ if(s.taker===i&&s.phase!=="auction")mark("taker-mark",compact?"P":bids[s.bid]+(s.called?" "+s.called.symbol:""),"Preneur · "+bids[s.bid]+(s.called?" · "+s.called.name:""));
+ if(s.partner===i)mark("partner-mark","A","Partenaire du preneur");
+ const h=s.handfuls.find(x=>x.seat===i);if(h)mark("handful-mark",String(h.level+1)+"P",handfulNames[h.level]);
  return list;
 }
 function roleClasses(el,s,i){
@@ -72,15 +73,13 @@ function renderSeats(s,h,m){
  const ids=seatIds(s);$("northwest").hidden=s.n!==5;if(s.n!==5)$("northwest").replaceChildren();
  for(let rel=1;rel<s.n;rel++){
   const i=absolute(s,rel),p=s.roster[i],el=$(ids[rel]);roleClasses(el,s,i);
-  const info=node("div","seat-info"),av=node("span","avatar",p.human?Array.from(p.name)[0].toUpperCase():"IA"),nm=node("div","seat-name"),strong=node("strong","",p.name);
-  strong.append(...badges(s,i));nm.append(strong,node("small","",s.counts[i]+" cartes"));if(!terminal(s)&&s.phase!=="collect"&&s.turn===i)nm.append(node("span","current-turn-label","SON TOUR"));info.append(av,nm);
-  const back=node("div","opponent-hand");for(let j=0;j<Math.min(s.counts[i],9);j++)back.append(node("i","back"));
-  const pile=node("div","won-pile");pile.id="won"+rel;drawPile(pile,s,i,m);el.replaceChildren(info,back,pile);
+  const info=node("div","seat-info"),nm=node("div","seat-name"),strong=node("strong","",p.name);
+  const roles=node("div","seat-roles");roles.append(...badges(s,i));nm.append(strong,roles,node("small","",s.counts[i]+" cartes"));if(!terminal(s)&&s.phase!=="collect"&&s.turn===i)nm.append(node("span","current-turn-label","SON TOUR"));info.append(nm);
+  const pile=node("div","won-pile");pile.id="won"+rel;drawPile(pile,s,i,m);el.replaceChildren(info,pile);
  }
  $("selfName").textContent=name(s,h.seat);$("selfRole").replaceChildren(...badges(s,h.seat));
- $("playerStatus").querySelector(".your-icon").textContent=Array.from(name(s,h.seat))[0].toUpperCase();
  $("count").textContent=h.hand.length+" cartes";
- $("landscapeCount").replaceChildren(document.createTextNode(name(s,h.seat)+" · "+h.hand.length+" cartes"),...badges(s,h.seat));
+ $("landscapeCount").replaceChildren(...badges(s,h.seat,true),document.createTextNode(name(s,h.seat)+" · "+h.hand.length+" cartes"));
  for(const el of [$("playerStatus"),$("landscapeCount")])roleClasses(el,s,h.seat);
  drawPile($("won0"),s,h.seat,m);
  $("dog").hidden=["dog","discard"].includes(s.phase)||(s.dogCount===0&&(!m.r||m.rSeat!==null));

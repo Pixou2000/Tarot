@@ -1,4 +1,4 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.3.2";
+import {firebaseConfig} from "./firebase-config.js?v=0.3.4";
 const $=id=>document.getElementById(id);
 const levels={debutant:"Débutant",intermediaire:"Intermédiaire",avance:"Avancé"};
 const codePattern=/^[A-HJ-NP-Z2-9]{16}$/;
@@ -26,7 +26,7 @@ function showRoom(){
  $("entry").hidden=true;$("room").hidden=false;
  $("roomTitle").textContent="Table à "+meta.size;
  $("roomInfo").textContent="IA : "+levels[meta.level]+(host?" · Tu organises la table":"");
- $("inviteLink").value=urlFor(code);$("share").hidden=!navigator.share;
+ $("inviteCode").value=(code.match(/.{1,4}/g)||[]).join("-");$("inviteLink").value=urlFor(code);$("share").hidden=!navigator.share;
  $("leave").textContent=host?"Fermer":"Quitter";
  $("start").hidden=!host||started;$("ready").hidden=host||started||!me;
  $("ready").textContent=me?.[1].ready?"Je ne suis plus prêt":"Je suis prêt";
@@ -138,6 +138,7 @@ $("leave").addEventListener("click",()=>perform(async()=>{
   await detach();setUrl("");message(host?"Table fermée.":"Tu as quitté la table.");
  }catch(e){if(code)await enter(code);throw e}finally{leaving=false}
 }));
+$("copyCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code);message("Code copié.")}catch{$("inviteCode").select();message("Sélectionne et copie le code.")}});
 $("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("inviteLink").value);message("Lien copié.")}catch{$("inviteLink").select();message("Sélectionne et copie le lien.")}});
 $("share").addEventListener("click",async()=>{try{await navigator.share({title:"Tarot entre amis",url:$("inviteLink").value})}catch(e){if(e.name!=="AbortError")message("Partage indisponible.",true)}});
 async function init(){
