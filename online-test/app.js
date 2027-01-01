@@ -1,10 +1,14 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.3.4";
+import {firebaseConfig} from "./firebase-config.js?v=0.3.5";
 const $=id=>document.getElementById(id);
 const levels={debutant:"Débutant",intermediaire:"Intermédiaire",avance:"Avancé"};
 const codePattern=/^[A-HJ-NP-Z2-9]{16}$/;
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>alphabet[b%32]).join("");
 const normalize=s=>s.toUpperCase().replace(/[-\s]/g,"");
+const storageKey="tarot.online.lastTable";
+function savedTable(){try{return normalize(localStorage.getItem(storageKey)||"")}catch{return ""}}
+function remember(c){try{if(c)localStorage.setItem(storageKey,c);else localStorage.removeItem(storageKey)}catch{}}
+function gameUrl(c){const u=new URL("game.html",location.href);u.searchParams.set("table",c);return u.href}
 const occupied=room=>Object.entries(room?.seats||{});
 const position=(seat,count)=>[[[50,84],[86,48],[50,16],[14,48]],[[50,84],[86,56],[74,17],[26,17],[14,56]]][count-4][seat];
 let api,db,uid,online=false,busy=false,code="",room=null,unsubscribe=null,presenceUnsub=null,presenceRef=null,presenceDisconnect=null,token=0,leaving=false;
@@ -75,8 +79,8 @@ async function enter(c){
  unsubscribe=api.onValue(at(),snap=>{
   if(token!==t||leaving)return;
   const r=snap.val();
-  if(!r||!mySeat(r)){void detach().then(()=>{setUrl("");message("La table a été fermée ou ta place a été libérée.",true)});return}
-  room=r;showRoom();
+  if(!r||!mySeat(r)){if(savedTable()===c)remember("");$("resume").hidden=true;void detach().then(()=>{setUrl("");message("La table a été fermée ou ta place a été libérée.",true)});return}
+  room=r;remember(c);showRoom();
  },e=>{message("Lecture de la table impossible : "+e.message,true)});
  presenceUnsub=api.onValue(api.ref(db,".info/connected"),async snap=>{
   if(!snap.val()||token!==t||leaving)return;
@@ -123,7 +127,8 @@ $("joinForm").addEventListener("submit",e=>{e.preventDefault();perform(join)});
 $("ready").addEventListener("click",()=>perform(async()=>{const m=mySeat(room);if(m)await api.set(at("seats/"+m[0]+"/ready"),!m[1].ready)}));
 $("signal").addEventListener("click",()=>perform(async()=>{const m=mySeat(room);if(m)await api.runTransaction(at("seats/"+m[0]+"/signal"),v=>(v||0)+1)}));
 $("start").addEventListener("click",()=>perform(async()=>{const r=(await api.get(at())).val();if(!canStart(r))throw Error("Tous les joueurs doivent être connectés et prêts.");await api.set(at("meta/stage"),"test")}));
-$("playGame").addEventListener("click",()=>{const u=new URL("game.html",location.href);u.searchParams.set("table",code);location.href=u.href});
+$("playGame").addEventListener("click",()=>{remember(code);location.href=gameUrl(code)});
+$("resume").addEventListener("click",()=>perform(async()=>{const c=savedTable();if(!codePattern.test(c))return;const r=(await api.get(api.ref(db,"rooms/"+c))).val();if(!mySeat(r)){remember("");$("resume").hidden=true;throw Error("Cette table n’est plus disponible.")}if(r.meta.stage==="test"){location.href=gameUrl(c);return}await enter(c)}));
 $("backLobby").addEventListener("click",()=>perform(async()=>{if(!confirm("Revenir au salon et effacer la partie en cours ?"))return;await api.remove(api.ref(db,"games/"+code));await api.set(at("meta/stage"),"lobby")}));
 $("leave").addEventListener("click",()=>perform(async()=>{
  const m=mySeat(room),host=room?.meta.host===uid;
@@ -135,7 +140,7 @@ $("leave").addEventListener("click",()=>perform(async()=>{
   if(p){await api.remove(p);await d?.cancel();presenceRef=presenceDisconnect=null;}
   if(host)await api.remove(api.ref(db,"games/"+code));
   if(target)await api.remove(target);
-  await detach();setUrl("");message(host?"Table fermée.":"Tu as quitté la table.");
+  if(savedTable()===code)remember("");$("resume").hidden=true;await detach();setUrl("");message(host?"Table fermée.":"Tu as quitté la table.");
  }catch(e){if(code)await enter(code);throw e}finally{leaving=false}
 }));
 $("copyCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code);message("Code copié.")}catch{$("inviteCode").select();message("Sélectionne et copie le code.")}});
@@ -156,8 +161,12 @@ async function init(){
   uid=(a.currentUser|| (await auth.signInAnonymously(a)).user).uid;
   db=api.getDatabase(instance);
   let triedResume=false;
+  const saved=savedTable();
   api.onValue(api.ref(db,".info/connected"),s=>{online=s.val()===true;connection(online?"Serveur connecté":"Connexion interrompue…",online?"online":"offline");updateButtons();if(room)showRoom();
-   if(online&&!triedResume&&codePattern.test(c)){triedResume=true;void perform(async()=>{const r=(await api.get(api.ref(db,"rooms/"+c))).val();if(mySeat(r))await enter(c)})}
+   if(online&&!triedResume){triedResume=true;
+    if(codePattern.test(c)){void perform(async()=>{const r=(await api.get(api.ref(db,"rooms/"+c))).val();if(mySeat(r))await enter(c)})}
+    else if(codePattern.test(saved)){void perform(async()=>{const r=(await api.get(api.ref(db,"rooms/"+saved))).val();if(mySeat(r)){$("resume").textContent=r.meta.stage==="test"?"Reprendre la partie en cours":"Retrouver ma table";$("resume").hidden=false}else if(savedTable()===saved)remember("")})}
+   }
   });
  }catch(e){connection("Connexion impossible","offline");message("Firebase : "+e.message,true);console.error(e)}
 }

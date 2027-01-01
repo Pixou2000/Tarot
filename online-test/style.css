@@ -2,3 +2,6 @@
 
 .invite-code{margin-bottom:8px}
 #inviteCode{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(16px,3vw,23px);font-weight:750;letter-spacing:.045em;color:#e8c989}
+.resume-table{width:100%;margin-top:14px}
+.version-check{font:inherit;color:inherit;background:none;border:0;padding:2px 0;cursor:pointer}
+.version-check.update-available{color:#ffe09f;text-decoration:underline}

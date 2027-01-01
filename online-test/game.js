@@ -1,5 +1,5 @@
-import {firebaseConfig} from "./firebase-config.js?v=0.3.4";
-import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.4";
+import {firebaseConfig} from "./firebase-config.js?v=0.3.5";
+import {newDeal,apply,botAction,bundle,bids} from "./engine.js?v=0.3.5";
 const $=id=>document.getElementById(id),code=(new URL(location.href).searchParams.get("table")||"").toUpperCase();
 $("lobby").href="./?table="+encodeURIComponent(code);
 let api,db,uid,room,host=false,connected=false,hostState=null,publicState=null,priv=null,requests={},processing=false,timer=null,pending=null,selection=new Set(),shownRev=-1,presence=null,closed=false,attemptedKey=null,hostFault="",sessionReady=false,initializing=false;
@@ -86,10 +86,41 @@ function renderSeats(s,h,m){
  $("dogCount").textContent=s.dogCount?"Chien · "+s.dogCount+" cartes":"Chien · défense";
  $("dogButton").disabled=true;
 }
-function renderTrick(s){
- $("trick").replaceChildren(...s.trick.map(x=>{const el=card(x.c);el.classList.add("played");el.dataset.seat=String(relative(s,x.seat));el.setAttribute("aria-label",name(s,x.seat)+" : "+x.c.name);return el}));
- $("trick").classList.toggle("active",!!s.trick.length);$("trick").classList.toggle("expanded",expanded&&!!s.trick.length);
- $("trick").setAttribute("aria-expanded",String(expanded));$("trick").tabIndex=s.trick.length?0:-1;
+let trickNodes=new Map(),trickDeal=null;
+function playOrigins(s,h){
+ const result=new Map();
+ if(previous?.number!==s.number||previous.rev===s.rev||expanded||review)return result;
+ const played=new Set(previous.trick.map(x=>x.c.id));
+ for(const x of s.trick){
+  if(played.has(x.c.id))continue;
+  const rel=relative(s,x.seat);
+  const el=rel===0?Array.from($("hand").children).find(c=>c.title===x.c.name)||$("hand"):$(seatIds(s)[rel]);
+  if(el)result.set(x.c.id,el.getBoundingClientRect());
+ }
+ return result;
+}
+function renderTrick(s,origins=new Map()){
+ const area=$("trick"),layoutChanged=area.getAttribute?.("aria-expanded")!==String(expanded&&!!s.trick.length);
+ if(trickDeal!==s.number){trickNodes.clear();area.replaceChildren();trickDeal=s.number}
+ const oldKeys=[...trickNodes.keys()],newKeys=s.trick.map(x=>x.c.id);
+ if(oldKeys.some(id=>!newKeys.includes(id))){trickNodes.clear();area.replaceChildren()}
+ // Keep existing cards mounted: presence and selection updates must not replay animations.
+ for(const x of s.trick){
+  if(trickNodes.has(x.c.id))continue;
+  const el=card(x.c);el.classList.add("played");el.dataset.seat=String(relative(s,x.seat));el.setAttribute("aria-label",name(s,x.seat)+" : "+x.c.name);
+  trickNodes.set(x.c.id,el);area.append(el);
+ }
+ area.classList.toggle("active",!!s.trick.length);area.classList.toggle("expanded",expanded&&!!s.trick.length);
+ area.setAttribute("aria-expanded",String(expanded&&!!s.trick.length));area.tabIndex=s.trick.length?0:-1;
+ if(layoutChanged&&expanded)for(const el of trickNodes.values())for(const anim of el.getAnimations?.()||[])anim.cancel();
+ if(!expanded&&!review&&!(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)){
+  let delay=0;
+  for(const [id,a] of origins){
+   const el=trickNodes.get(id),b=el?.getBoundingClientRect();if(!a.width||!a.height||!b?.width||!el.animate)continue;
+   const dx=a.left+a.width/2-b.left-b.width/2,dy=a.top+a.height/2-b.top-b.height/2;
+   el.animate([{translate:dx+"px "+dy+"px",opacity:.78},{translate:"0px 0px",opacity:1}],{duration:420,delay,easing:"cubic-bezier(.18,.75,.3,1)",fill:"backwards"});delay+=80;
+  }
+ }
  $("reviewPanel").hidden=!review;$("playCenter").classList.toggle("reviewing",!!review);
  if(review){$("reviewTitle").textContent="Pli "+review.number+" · "+name(s,review.winner);$("reviewCards").replaceChildren(...review.cards.map(x=>{const d=node("div","review-card-col");d.append(node("span","review-seat",name(s,x.seat)),card(x.c));return d}))}
 }
@@ -142,6 +173,7 @@ function renderHand(s,h,active){
  const turnPhase=!!acts[s.phase],mine=active&&turnPhase;
  $("game").classList.toggle("your-turn",mine);$("game").classList.toggle("your-play",mine&&s.phase==="play");
  $("game").classList.toggle("waiting-turn",turnPhase&&!mine);
+ $("game").classList.toggle("observing-play",(s.phase==="play"&&!own)||s.phase==="collect");
  const turnText=!connected?"Connexion interrompue…":(!host&&!present(room?.meta?.host))?"Hôte déconnecté · en pause":pending?"Coup envoyé…":turnPhase?(own?(active?acts[s.phase][0]:"À vous · en attente"):acts[s.phase][1]):s.phase==="collect"?name(s,s.lastWinner)+" remporte le pli":s.phase==="done"?"Donne terminée · "+signed(s.result?.scores[h.seat]||0)+" pts":s.phase==="void"?"Petit sec":"Tous les joueurs ont passé";
  const status=review&&!mine?"Dernier pli · la partie continue":turnText;
  if($("hint").textContent!==status)$("hint").textContent=status;
@@ -151,7 +183,7 @@ function renderHand(s,h,active){
  $("contractInfo").hidden=!s.bid||s.phase==="auction";$("contractInfo").textContent=bids[s.bid]+" · "+name(s,s.taker)+(s.called?" · "+s.called.name:"")+(s.chelem?" · Chelem":"");
 }
 function animateCollect(a,s,m){
- if(!a||!s.last)return;const b=$("won"+relative(s,m.target(s.last.winner)))?.getBoundingClientRect();if(!b||!a.width||!b.width)return;
+ if(!a||!s.last||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;const b=$("won"+relative(s,m.target(s.last.winner)))?.getBoundingClientRect();if(!b||!a.width||!b.width)return;
  const fly=node("div","collect-fly");for(let i=0;i<3;i++)fly.append(node("i","back"));
  const x=a.left+a.width/2,y=a.top+a.height/2;fly.style.left=x+"px";fly.style.top=y+"px";document.body.append(fly);
  if(fly.animate)fly.animate([{transform:"translate(-50%,-50%) scale(1)"},{transform:"translate(-50%,-50%) translate("+(b.left+b.width/2-x)+"px,"+(b.top+b.height/2-y)+"px) scale(.38)"}],{duration:650,easing:"ease-in-out",fill:"forwards"});
@@ -172,12 +204,13 @@ function renderGame(){
   }
   announcementKey=key;
  }
- const active=controls(),m=pileModel(s);
+ const active=controls(),m=pileModel(s),origins=playOrigins(s,h);
+ globalThis.TarotUpdate?.setSafe(terminal(s)&&!pending&&!processing);
  $("game").hidden=false;$("game").classList.toggle("five",s.n===5);$("subtitle").textContent="Donne "+s.number+" · "+s.n+" joueurs";
  $("deal").hidden=!host||!terminal(s);$("deal").disabled=!connected||processing;$("retry").hidden=!host||!hostFault;$("retry").disabled=!connected||processing;
  if(hostFault&&host)msg(hostFault);
  $("ledgerCount").hidden=!s.ledger.length;$("ledgerCount").textContent=String(s.ledger.length);
- renderSeats(s,h,m);renderTrick(s);renderPreparation(s,h,active);renderHand(s,h,active);
+ renderSeats(s,h,m);renderPreparation(s,h,active);renderHand(s,h,active);renderTrick(s,origins);
  if(a)animateCollect(a,s,m);
  if(!$("ledgerOverlay").hidden)renderLedger(s);
  if(s.phase==="done"&&scoreSeen!==s.number){scoreSeen=s.number;showScore()}
@@ -303,7 +336,8 @@ async function init(){
  const inst=app.initializeApp(firebaseConfig),a=auth.getAuth(inst);await a.authStateReady();uid=(a.currentUser||(await auth.signInAnonymously(a)).user).uid;db=api.getDatabase(inst);
  room=(await api.get(roomRef())).val();if(!member(room)||room.meta.stage!=="test"){msg("Rejoins d’abord une table ouverte dans le salon.");return}
  host=room.meta.host===uid;
- api.onValue(roomRef(),snap=>{room=snap.val();if(!member(room)||room.meta.stage!=="test"){closed=true;msg("La table a été fermée. Retourne au salon.");$("game").hidden=true;clearTimeout(timer);return}render()});
+ try{localStorage.setItem("tarot.online.lastTable",code)}catch{}
+ api.onValue(roomRef(),snap=>{room=snap.val();if(!member(room)||room.meta.stage!=="test"){closed=true;try{if(localStorage.getItem("tarot.online.lastTable")===code)localStorage.removeItem("tarot.online.lastTable")}catch{};msg("La table a été fermée. Retourne au salon.");$("game").hidden=true;clearTimeout(timer);return}render()});
  api.onValue(api.ref(db,".info/connected"),async snap=>{connected=snap.val()===true;connection();render();if(connected&&!closed)try{const p=api.push(roomRef("presence/"+uid));await api.onDisconnect(p).remove();await api.set(p,true);presence=p}catch(e){msg("Présence : "+e.message)}if(host&&!hostState)void initializeSession();schedule()});
  api.onValue(base("session/public"),snap=>{publicState=decode(snap.val());render() },e=>msg("Lecture partie refusée : "+e.message));
  api.onValue(base("session/hands/"+uid),snap=>{priv=decode(snap.val());render()},e=>msg("Lecture main refusée : "+e.message));

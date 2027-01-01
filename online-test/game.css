@@ -311,3 +311,40 @@
  .online-game .seat-roles {gap:2px;margin-top:2px}
  .online-game .seat-name small {margin-top:1px}
 }
+
+/* V0.3.5 — aucune carte ne se soulève automatiquement, seule la sélection. */
+.online-game .trick .played {animation:none!important}
+.online-game .hand-panel {width:100%;min-width:0}
+.online-game .hand .card:not(.selected){transform:none!important;translate:none!important;scale:none!important}
+.online-game .hand .card.unplayable{filter:brightness(.72)}
+.online-game .game:not(.your-turn) #play:not([hidden]){display:inline-block;visibility:hidden}
+.online-game .hand-top #hint{border-width:2px;box-sizing:border-box}
+.online-game .hand-top .action{min-width:0}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+ .online-game .hand-panel{width:100%;min-width:0}
+ .online-game .hand-top{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,110px)}
+ .online-game .hand-top .action button{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
+.online-game .version-check{font:inherit;font-size:12px;font-weight:650;color:#bfd6c8;background:none;border:0;padding:2px 0;white-space:nowrap;cursor:pointer}
+.online-game .version-check.update-available{color:#ffe09f;text-decoration:underline}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){.online-game .version-check{font-size:10px}}
+
+/* Main compacte pendant les coups adverses, pleine taille à son tour. */
+.online-game .game.observing-play {--hand-scale:.80}
+@media(min-width:601px) and (min-height:521px){
+ .online-game .game.observing-play .hand{--cw:calc(min(116px,calc((100vw - 120px)/7.4),15dvh)*var(--hand-scale))}
+ .online-game .game.observing-play .table{height:clamp(270px,49dvh,520px)}
+ .online-game .game.observing-play .trick{--tw:clamp(72px,14dvh,132px)}
+}
+@media(max-width:600px) and (orientation:portrait){
+ .online-game .game.observing-play .hand{--cw:calc(clamp(42px,13vw,68px)*var(--hand-scale))}
+ .online-game .game.observing-play .table{height:clamp(315px,49dvh,410px)}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+ .online-game .game.observing-play .hand{--cw:calc(min(calc((100vw - 80px)/7),clamp(58px,27dvh,108px))*var(--hand-scale));height:min(31dvh,calc(var(--ch)*.86 + 6px))!important}
+ .online-game .game.observing-play.five .hand{--cw:calc(min(calc((100vw - 80px)/6.25),clamp(58px,27dvh,108px))*var(--hand-scale))}
+ @supports(width:1cqw){
+  .online-game .game.observing-play .hand{--cw:calc(min(calc((100cqw - 10px)/7),clamp(58px,27dvh,108px))*var(--hand-scale))}
+  .online-game .game.observing-play.five .hand{--cw:calc(min(calc((100cqw - 10px)/6.25),clamp(58px,27dvh,108px))*var(--hand-scale))}
+ }
+}
