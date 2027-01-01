@@ -556,3 +556,50 @@ footer .source{color:#9eb8ac;text-decoration:underline;text-underline-offset:2px
   .review-cards .card{--cw:clamp(43px,14dvh,67px);--ch:clamp(69px,22.4dvh,107px)}
   .review-seat{font-size:9px;max-width:62px}
 }
+
+/* V0.17 — chien, écart et appel au roi. */
+.prep-panel{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:94vw;padding:9px 13px;background:#174b36;border:1px solid #deb879a0;border-radius:10px;box-shadow:0 6px 20px #0005;text-align:center;flex:none}
+.center:has(.prep-panel:not([hidden])){z-index:10}
+.prep-panel strong{color:#ffe1a3;font-size:15px}
+.prep-panel #prepNote{font-size:12px;color:#e5eee7}
+.prep-panel #prepNote:empty,.prep-cards:empty,#prepActions:empty{display:none}
+.prep-cards{display:flex;justify-content:center;gap:4px}
+.prep-cards .card{--cw:clamp(34px,10vw,62px);--ch:calc(var(--cw)*1.6);flex:none}
+.prep-cards .card[role=button]{cursor:pointer}
+.prep-panel #prepNext{min-height:32px;padding:5px 12px;font-size:12px}
+.making-discard .hand .card.selected{outline:2px solid #f7ce73;outline-offset:-2px;box-shadow:0 0 0 2px #f7ce73;background:#ffedbb}
+.making-discard .hand .card.selected:after{content:"✓";position:absolute;top:1px;left:36%;z-index:5;background:#e8c989;color:#142d22;font-size:15px;padding:0 3px;border-radius:4px}
+.contract-info{white-space:normal}
+#selfRole{color:#ffe1a3;font-size:.8em}
+@media(min-width:601px) and (min-height:521px){
+  .making-discard .hand,.making-discard.five .hand{--cw:min(85px,calc((100vw - 130px)/12));--ch:calc(var(--cw)*1.6);display:grid;grid-template-columns:repeat(12,var(--cw));grid-auto-rows:auto;justify-content:center;gap:9px 3px;height:auto;overflow:visible}
+  .making-discard.five .hand{grid-template-columns:repeat(9,var(--cw))}
+  .making-discard .hand .card+.card{margin-left:0}
+}
+@media(max-width:600px) and (orientation:portrait){
+  .prep-panel{padding:6px;gap:4px}
+  .prep-panel strong{font-size:13px}
+  .prep-panel #prepNote{font-size:11px}
+  .prep-panel #prepNext{min-height:28px}
+  .making-discard .hand,.making-discard.five .hand{height:auto;overflow:visible}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .prep-panel{padding:4px 8px;gap:3px}
+  .prep-panel strong{font-size:12px}
+  .prep-panel #prepNote{font-size:10px}
+  .prep-panel #prepNext{min-height:24px;font-size:10px;padding:2px 6px}
+  .prep-cards .card{--cw:clamp(29px,11dvh,48px)}
+  .making-discard .hand{--cw:min(calc((100vw - 105px)/8.37),clamp(35px,18dvh,73px));--step:calc(var(--cw)*.67);grid-template-columns:repeat(11,var(--step)) var(--cw)}
+  .making-discard.five .hand{--cw:min(calc((100vw - 105px)/6.36),clamp(40px,19dvh,78px));grid-template-columns:repeat(8,var(--step)) var(--cw)}
+  .making-discard .hand .card.selected{transform:translateY(-3px)}
+}
+/* Identité de la donne : fond doré du preneur et vert clair du donneur. */
+.seat.is-taker .seat-info,.player-status.is-taker,.landscape-count.is-taker{background:#e8c989;color:#193328;border-radius:8px;padding:4px 7px}
+.seat.is-dealer:not(.is-taker) .seat-info,.player-status.is-dealer:not(.is-taker),.landscape-count.is-dealer:not(.is-taker){background:#b4d7ab;color:#18372a;border-radius:8px;padding:4px 7px}
+.seat.is-taker .seat-info small,.seat.is-dealer .seat-info small,.player-status.is-dealer small,.player-status.is-taker small{color:#254236}
+.dealer-mark{padding:1px 3px;border-radius:3px;color:#193328;background:#b4d7ab;border:1px solid #47794f}
+.taker-mark{border:1px solid #9a7734}
+.seat.is-partner:not(.is-taker) .seat-info,.player-status.is-partner,.landscape-count.is-partner{outline:1px solid #e8c989;outline-offset:2px;border-radius:6px}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .seat.is-taker .seat-info,.seat.is-dealer:not(.is-taker) .seat-info,.landscape-count.is-taker,.landscape-count.is-dealer:not(.is-taker){padding:2px 4px}
+}
